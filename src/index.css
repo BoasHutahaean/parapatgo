@@ -15,6 +15,10 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #F5F5F2;
@@ -60,6 +64,67 @@
   );
 }
 
+.home-hero {
+  background-image:
+    linear-gradient(90deg, rgb(36 35 38 / 90%), rgb(36 35 38 / 55%), transparent),
+    url("https://images.unsplash.com/photo-1589308078059-be1415eab4c3?auto=format&fit=crop&w=1920&q=80");
+  background-position: center;
+  background-size: cover;
+}
+
+@media (min-width: 1024px) {
+  .itinerary-builder button,
+  .itinerary-builder select,
+  .itinerary-builder label[for] {
+    cursor: pointer;
+  }
+
+  .itinerary-builder button:disabled {
+    cursor: not-allowed;
+  }
+
+  .itinerary-hero {
+    background-color: var(--color-tobaTeal);
+  }
+
+  .itinerary-container {
+    max-width: 70rem;
+  }
+
+  .itinerary-builder {
+    gap: 1rem;
+  }
+
+  .itinerary-panels > * + * {
+    margin-top: 1rem;
+  }
+
+  .itinerary-panel {
+    padding: 1rem;
+  }
+
+  .itinerary-summary-panel {
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgb(36 35 38 / 8%);
+  }
+
+  .itinerary-summary-heading {
+    color: var(--color-charcoalToba);
+    font-size: 1rem;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .itinerary-summary-heading svg {
+    color: var(--color-tobaTeal);
+  }
+
+  .itinerary-total-price {
+    font-size: 1.5rem;
+  }
+}
+
 .gorga-bg {
   background-image: radial-gradient(circle at 2px 2px, rgba(229, 182, 74, 0.18) 1.5px, transparent 0);
   background-size: 20px 20px;
@@ -77,4 +142,141 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.route-transition {
+  animation: route-enter 200ms ease-out both;
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .route-transition {
+    animation: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-route footer a > div.rounded-full {
+    background-image: none;
+    background-color: var(--color-ulosRed);
+    color: #fff;
+    box-shadow: none;
+  }
+
+  .home-hero {
+    display: flex;
+    min-height: 27.5rem;
+    align-items: flex-start;
+    padding-block: 3.75rem 7rem;
+  }
+
+  .home-hero > div {
+    width: 100%;
+  }
+
+  .home-hero > div > div {
+    max-width: 41rem;
+  }
+
+  .home-hero > div > div > span {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-goldToba);
+    font-size: 0.625rem;
+    letter-spacing: 0.12em;
+  }
+
+  .home-hero h1 {
+    margin-top: 0.75rem;
+    font-size: 3rem;
+    line-height: 1;
+  }
+
+  .home-hero p {
+    color: rgb(255 255 255 / 90%);
+    font-size: 1.125rem;
+    line-height: 1.5;
+  }
+
+  .home-search {
+    max-width: 72rem;
+    margin-top: -3.5rem;
+  }
+
+  .home-search form {
+    border-radius: 0.75rem;
+    border-color: #e5e7eb;
+    padding: 1rem 1.25rem;
+    box-shadow: 0 4px 12px rgb(36 35 38 / 12%);
+  }
+
+  .home-categories a {
+    padding: 1.375rem 1rem;
+  }
+
+  .home-categories a > span:first-child {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .home-categories a > span + span {
+    font-size: 0.75rem;
+  }
+
+  .home-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+    padding-block: 3.5rem;
+  }
+
+  .home-section h2 {
+    font-size: 1.5rem;
+  }
+
+  .home-route .bg-white.rounded-2xl.border,
+  .home-route .bg-white.rounded-xl.border {
+    border-color: #e6e6e3;
+    border-radius: 0.65rem;
+  }
+
+  .home-route .bg-white.rounded-2xl.shadow-sm,
+  .home-route .bg-white.rounded-xl.shadow-sm {
+    box-shadow: none;
+  }
+
+  .home-route input,
+  .home-route select,
+  .home-route textarea {
+    border-radius: 0.45rem;
+    border-color: #d9dcda;
+  }
+
+  .home-route button.shadow-sm {
+    box-shadow: none;
+  }
+
+  .home-route main .bg-lakeBlue.text-white.py-10:not(.itinerary-hero),
+  .home-route main .bg-deepMaroon.text-white.py-10,
+  .home-route main .bg-charcoalToba.text-white.py-10 {
+    background-color: var(--color-charcoalToba);
+  }
 }

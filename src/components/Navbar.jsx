@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LogOut, Menu, Shield, X } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 
@@ -17,6 +17,7 @@ const navItems = [
 
 export default function Navbar() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [user, setUser] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -44,13 +45,21 @@ export default function Navbar() {
   const displayName =
     user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Pengguna'
 
+  function isActiveRoute(item) {
+    return location.pathname === item.to
+  }
+
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         <Link to="/" className="flex items-center gap-2.5 shrink-0">
-          <div className="w-10 h-10 rounded-full border-2 border-ulosRed bg-creamToba text-deepMaroon font-heading font-extrabold text-sm flex items-center justify-center shadow-sm">
-            PG
-          </div>
+          <img
+            src="/parapatgo-logo.png"
+            alt=""
+            width="44"
+            height="44"
+            className="h-10 w-10 rounded-full object-cover object-center"
+          />
           <span className="font-heading font-extrabold text-lg tracking-tight text-ulosRed">
             PARAPATGO!
           </span>
@@ -58,18 +67,18 @@ export default function Navbar() {
 
         <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-gray-600">
           {navItems.map((item) => (
-            <NavLink
+            <Link
               key={item.to}
               to={item.to}
-              end={item.to === '/'}
-              className={({ isActive }) =>
-                isActive
+              aria-current={isActiveRoute(item) ? 'page' : undefined}
+              className={
+                isActiveRoute(item)
                   ? 'text-ulosRed font-semibold transition'
                   : 'hover:text-ulosRed transition'
               }
             >
               {item.label}
-            </NavLink>
+            </Link>
           ))}
         </nav>
 
@@ -119,30 +128,36 @@ export default function Navbar() {
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
-          aria-label="Buka menu navigasi"
-          className="lg:hidden p-2 rounded-lg border border-gray-200 text-charcoalToba hover:bg-warmGray"
+          aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+          aria-expanded={mobileOpen}
+          aria-controls="mobile-nav-menu"
+          className="lg:hidden cursor-pointer rounded-lg border border-gray-200 p-2 text-charcoalToba hover:bg-warmGray active:bg-gray-200"
         >
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          {mobileOpen ? (
+            <X aria-hidden="true" className="w-5 h-5" />
+          ) : (
+            <Menu aria-hidden="true" className="w-5 h-5" />
+          )}
         </button>
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden bg-white border-t border-gray-200 px-4 py-4 space-y-3">
+        <div id="mobile-nav-menu" className="lg:hidden bg-white border-t border-gray-200 px-4 py-4 space-y-3">
           <div className="flex flex-col space-y-2 text-sm font-medium text-gray-700">
             {navItems.map((item) => (
-              <NavLink
+              <Link
                 key={item.to}
                 to={item.to}
-                end={item.to === '/'}
                 onClick={() => setMobileOpen(false)}
-                className={({ isActive }) =>
-                  isActive
+                aria-current={isActiveRoute(item) ? 'page' : undefined}
+                className={
+                  isActiveRoute(item)
                     ? 'py-1.5 text-ulosRed font-semibold'
                     : 'py-1.5 hover:text-ulosRed'
                 }
               >
                 {item.label}
-              </NavLink>
+              </Link>
             ))}
           </div>
 

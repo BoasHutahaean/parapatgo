@@ -11,12 +11,27 @@ const formatRupiah = (amount) =>
     maximumFractionDigits: 0,
   }).format(Number(amount || 0))
 
+const formatSearchDate = (value) => {
+  if (!value) return ''
+  const date = new Date(`${value}T00:00:00`)
+  return Number.isNaN(date.getTime())
+    ? ''
+    : new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+}
+
 export default function Hotels() {
   const [searchParams] = useSearchParams()
   const [hotels, setHotels] = useState([])
   const [loading, setLoading] = useState(true)
 
   const initialQuery = searchParams.get('q') || ''
+  const checkIn = formatSearchDate(searchParams.get('checkin'))
+  const checkOut = formatSearchDate(searchParams.get('checkout'))
+  const guests = Math.max(1, Number(searchParams.get('guests')) || 1)
+  const rooms = Math.max(1, Number(searchParams.get('rooms')) || 1)
+  const hasStayDetails = ['checkin', 'checkout', 'guests', 'rooms'].some((key) =>
+    searchParams.has(key)
+  )
   const [searchTerm, setSearchTerm] = useState(
     initialQuery.toLowerCase().includes('parapat, danau toba') ? '' : initialQuery
   )
@@ -98,6 +113,18 @@ export default function Hotels() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {hasStayDetails && (
+          <div className="lg:col-span-12 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
+            <span className="font-semibold text-charcoalToba">Detail pencarian:</span>{' '}
+            {[checkIn && `Check-in ${checkIn}`, checkOut && `check-out ${checkOut}`, `${guests} tamu`, `${rooms} kamar`]
+              .filter(Boolean)
+              .join(' · ')}
+            <span className="ml-1 text-xs text-gray-500">
+              Ketersediaan dikonfirmasi langsung oleh mitra.
+            </span>
+          </div>
+        )}
+
         {/* Sidebar Filter */}
         <aside className="lg:col-span-3 bg-white p-5 rounded-xl border border-gray-200 h-fit space-y-5">
           <div>

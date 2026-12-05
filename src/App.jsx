@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import Home from './pages/Home'
@@ -12,13 +12,29 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Admin from './pages/Admin'
 
-export default function App() {
+const hashRoutePaths = {
+  '#hotel': '/hotel',
+  '#destinasi': '/destinasi',
+  '#kuliner': '/kuliner',
+  '#sewa-kapal': '/sewa-kapal',
+  '#paket': '/paket',
+  '#itinerary': '/itinerary',
+}
+
+function AppLayout() {
+  const location = useLocation()
+  const homeClass = location.pathname === '/' ? 'home-route' : ''
+  const legacyHashPath =
+    location.pathname === '/' ? hashRoutePaths[location.hash] : undefined
+
+  if (legacyHashPath) return <Navigate to={legacyHashPath} replace />
+
   return (
-    <BrowserRouter>
-      <div className="min-h-screen flex flex-col bg-warmGray text-charcoalToba">
-        <div className="ulos-stripe w-full" />
-        <Navbar />
-        <main className="flex-1">
+    <div className={`min-h-screen flex flex-col bg-warmGray text-charcoalToba ${homeClass}`}>
+      <div className="ulos-stripe w-full" />
+      <Navbar />
+      <main className="flex-1">
+        <div key={location.pathname} className="route-transition">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/hotel" element={<Hotels />} />
@@ -31,9 +47,17 @@ export default function App() {
             <Route path="/register" element={<Register />} />
             <Route path="/admin" element={<Admin />} />
           </Routes>
-        </main>
-        <Footer />
-      </div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppLayout />
     </BrowserRouter>
   )
 }

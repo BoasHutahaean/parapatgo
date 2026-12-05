@@ -9,9 +9,13 @@ export default function Footer() {
           {/* Kolom 1: Emblem / Logo, Tagline & Deskripsi */}
           <div className="lg:col-span-4 space-y-3.5">
             <Link to="/" className="inline-flex items-center gap-3 group">
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-ulosRed to-deepMaroon border-2 border-goldToba text-white font-heading font-extrabold text-sm flex items-center justify-center shadow-sm shrink-0">
-                PG
-              </div>
+              <img
+                src="/parapatgo-logo.png"
+                alt=""
+                width="48"
+                height="48"
+                className="h-12 w-12 rounded-full object-cover object-center shrink-0"
+              />
               <div>
                 <div className="font-heading font-extrabold text-sm tracking-wide text-white uppercase">
                   PARAPATGO!
