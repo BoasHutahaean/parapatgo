@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ulosRed: #C8203A;
+  --color-deepMaroon: #7E142B;
+  --color-tobaTeal: #168C91;
+  --color-lakeBlue: #0D6174;
+  --color-goldToba: #E5B64A;
+  --color-creamToba: #FFF3D8;
+  --color-charcoalToba: #242326;
+  --color-warmGray: #F5F5F2;
+
+  --font-sans: "Inter", sans-serif;
+  --font-heading: "Plus Jakarta Sans", sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #F5F5F2;
+    color: #242326;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: var(--font-heading);
+  }
+
+  button, a, input, select, textarea {
+    touch-action: manipulation;
+  }
+
+  input, select, textarea {
+    min-width: 0;
+  }
+
+  :focus-visible {
+    outline: 3px solid #168C91;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+.ulos-stripe {
+  height: 5px;
+  background: repeating-linear-gradient(
+    90deg,
+    #C8203A 0px,
+    #C8203A 24px,
+    #242326 24px,
+    #242326 32px,
+    #E5B64A 32px,
+    #E5B64A 38px,
+    #242326 38px,
+    #242326 46px
+  );
+}
+
+.gorga-bg {
+  background-image: radial-gradient(circle at 2px 2px, rgba(229, 182, 74, 0.18) 1.5px, transparent 0);
+  background-size: 20px 20px;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
