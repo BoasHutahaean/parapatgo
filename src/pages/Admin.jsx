@@ -3,19 +3,18 @@ import { Link } from 'react-router-dom'
 import {
   Anchor,
   Building2,
+  ClipboardList,
   Compass,
   Database,
   ImagePlus,
   Package,
+  Pencil,
   PlusCircle,
   ShieldAlert,
   Trash2,
   Utensils,
 } from 'lucide-react'
-import { supabase } from '../lib/supabaseClient'
-
-const ADMIN_EMAIL = 'admin@parapatgo.id'
-const STORAGE_BUCKET = 'catalog-images'
+import { api } from '../lib/api'
 
 const TABS = [
   { id: 'hotels', label: 'Hotel', icon: Building2 },
@@ -23,6 +22,7 @@ const TABS = [
   { id: 'culinaries', label: 'Kuliner', icon: Utensils },
   { id: 'boats', label: 'Sewa Kapal', icon: Anchor },
   { id: 'tour_packages', label: 'Paket Wisata', icon: Package },
+  { id: 'requests', label: 'Permintaan', icon: ClipboardList },
 ]
 
 const INITIAL_FORMS = {
@@ -38,6 +38,10 @@ const INITIAL_FORMS = {
     name: '',
     category: 'Pantai & Danau',
     area_label: 'Parapat',
+    address: '',
+    opening_hours: '',
+    contact: '',
+    facilities: '',
     ticket_price: '0',
     description: '',
   },
@@ -48,6 +52,10 @@ const INITIAL_FORMS = {
     price_estimate: '',
     is_halal: true,
     description: '',
+    location: '',
+    contact: '',
+    operating_hours: '',
+    menu_items: '',
   },
   boats: {
     name: '',
@@ -65,6 +73,8 @@ const INITIAL_FORMS = {
     duration_label: '2 Hari 1 Malam',
     price_per_person: '',
     highlights: 'Tiket destinasi, Kapal danau, Makan siang',
+    included_items: '',
+    excluded_items: '',
     description: '',
   },
 }
@@ -82,32 +92,151 @@ const splitCommaList = (val) =>
     .map((item) => item.trim())
     .filter(Boolean)
 
+function formFromRecord(type, record) {
+  const form = { ...INITIAL_FORMS[type] }
+  const listFields = new Set([
+    'facilities',
+    'menu_items',
+    'highlights',
+    'included_items',
+    'excluded_items',
+  ])
+
+  for (const field of Object.keys(form)) {
+    let value = record[field]
+    if (type === 'hotels' && field === 'area_tag') {
+      value = record.area_tag || record.area
+    }
+
+    if (listFields.has(field)) {
+      form[field] = Array.isArray(value) ? value.join(', ') : ''
+    } else if (field === 'is_halal') {
+      form[field] = Boolean(value)
+    } else if (value !== null && value !== undefined) {
+      form[field] = String(value)
+    }
+  }
+
+  return form
+}
+
+function BookingRequests({ records, loading, submitting, feedback, onStatusChange }) {
+  const statuses = {
+    pending: 'Menunggu',
+    confirmed: 'Dikonfirmasi',
+    declined: 'Ditolak',
+    cancelled: 'Dibatalkan',
+  }
+
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 border-b border-gray-100 pb-3">
+        <h2 className="font-heading text-base font-extrabold text-charcoalToba">
+          Permintaan pelanggan ({records.length})
+        </h2>
+        <p className="mt-1 text-xs text-gray-500">
+          Permintaan baru menunggu konfirmasi admin. Tidak ada pembayaran otomatis.
+        </p>
+      </div>
+      {feedback.message && (
+        <p
+          className={`mb-4 rounded-lg border p-3 text-xs ${
+            feedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-700'
+          }`}
+          role={feedback.type === 'error' ? 'alert' : 'status'}
+        >
+          {feedback.message}
+        </p>
+      )}
+      {loading ? (
+        <p className="text-sm text-gray-500">Memuat permintaan...</p>
+      ) : records.length === 0 ? (
+        <p className="text-sm text-gray-500">Belum ada permintaan pemesanan.</p>
+      ) : (
+        <div className="space-y-3">
+          {records.map((item) => {
+            const details = item.details || {}
+            const bookingDate = [details.start_date, details.start_time].filter(Boolean).join(' · ')
+            return (
+              <article key={item.id} className="rounded-xl border border-gray-200 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-sm text-charcoalToba">
+                      #{item.id} · {item.item_name}
+                    </h3>
+                    <p className="mt-1 text-xs text-gray-600">
+                      {item.customer_name} · {item.customer_email}
+                      {item.customer_phone ? ` · ${item.customer_phone}` : ''}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-600">
+                      {item.kind} · {bookingDate || 'Tanggal belum dicantumkan'} · {details.guest_count || 1} orang
+                      {Number(details.room_count) > 1 ? ` · ${details.room_count} kamar` : ''}
+                    </p>
+                    {details.notes && (
+                      <p className="mt-2 text-xs text-gray-500">Catatan: {details.notes}</p>
+                    )}
+                    {Array.isArray(details.menu_items) && details.menu_items.length > 0 && (
+                      <p className="mt-1 text-xs text-gray-500">Menu: {details.menu_items.join(', ')}</p>
+                    )}
+                    <p className="mt-2 text-xs font-semibold text-ulosRed">
+                      Estimasi {formatRupiah(item.estimate_total)}
+                    </p>
+                  </div>
+                  <label className="text-xs font-semibold text-charcoalToba">
+                    Status
+                    <select
+                      value={item.status}
+                      onChange={(event) => onStatusChange(item.id, event.target.value)}
+                      disabled={submitting}
+                      className="mt-1 block rounded-lg border border-gray-200 bg-white px-3 py-2"
+                      aria-label={`Status permintaan ${item.id}`}
+                    >
+                      {Object.entries(statuses).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export default function Admin() {
   const [user, setUser] = useState(null)
   const [authChecked, setAuthChecked] = useState(false)
   const [activeTab, setActiveTab] = useState('hotels')
   const [forms, setForms] = useState(INITIAL_FORMS)
+  const [editingRecordId, setEditingRecordId] = useState(null)
   const [imageFile, setImageFile] = useState(null)
   const [imagePreview, setImagePreview] = useState('')
   const [records, setRecords] = useState([])
   const [loadingList, setLoadingList] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState({ type: '', message: '' })
+  const [authError, setAuthError] = useState('')
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data?.user ?? null)
-      setAuthChecked(true)
-    })
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-      setAuthChecked(true)
-    })
-
-    return () => {
-      listener.subscription.unsubscribe()
-    }
+    let active = true
+    api.auth.me()
+      .then((currentUser) => {
+        if (!active) return
+        setUser(currentUser)
+        setAuthError('')
+        setAuthChecked(true)
+      })
+      .catch((error) => {
+        if (!active) return
+        setAuthError(error.message)
+        setAuthChecked(true)
+      })
+    return () => { active = false }
   }, [])
 
   useEffect(() => {
@@ -122,26 +251,26 @@ export default function Admin() {
 
   async function fetchTableData(tableName) {
     setLoadingList(true)
-    const { data, error } = await supabase
-      .from(tableName)
-      .select('*')
-      .order('id', { ascending: false })
-
-    if (!error && data) {
-      setRecords(data)
-    } else {
+    try {
+      setRecords(tableName === 'requests'
+        ? await api.bookings.list()
+        : await api.catalog.list(tableName))
+    } catch (error) {
       setRecords([])
+      setFeedback({ type: 'error', message: error.message })
+    } finally {
+      setLoadingList(false)
     }
-    setLoadingList(false)
   }
 
   useEffect(() => {
     fetchTableData(activeTab)
     setFeedback({ type: '', message: '' })
+    setEditingRecordId(null)
     setImageFile(null)
   }, [activeTab])
 
-  const isAdmin = (user?.email || '').toLowerCase() === ADMIN_EMAIL
+  const isAdmin = user?.role === 'admin'
 
   function handleFieldChange(field, value) {
     setForms((prev) => ({
@@ -177,29 +306,13 @@ export default function Admin() {
     setImageFile(file)
   }
 
-  async function uploadCatalogImage(file, tableName) {
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
-    const filePath = `${tableName}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
-
-    const { error: uploadError } = await supabase.storage
-      .from(STORAGE_BUCKET)
-      .upload(filePath, file, {
-        cacheControl: '3600',
-        upsert: false,
-      })
-
-    if (uploadError) {
-      throw new Error(`Gagal mengunggah gambar: ${uploadError.message}`)
-    }
-
-    const { data: publicUrlData } = supabase.storage
-      .from(STORAGE_BUCKET)
-      .getPublicUrl(filePath)
-
-    return publicUrlData?.publicUrl || null
+  async function uploadCatalogImage(file) {
+    const result = await api.catalog.uploadImage(file)
+    return result.image_url
   }
 
-  function buildPayload(tableName, currentForm, uploadedImageUrl) {
+  function buildPayload(tableName, currentForm, uploadedImageUrl, existingImageUrl) {
+    const imageUrl = uploadedImageUrl ?? existingImageUrl ?? null
     if (tableName === 'hotels') {
       const areaValue = currentForm.area_tag.trim() || 'Parapat'
       return {
@@ -210,7 +323,7 @@ export default function Admin() {
         price_per_night: Number(currentForm.price_per_night || 0),
         rating: Number(currentForm.rating || 4.5),
         facilities: splitCommaList(currentForm.facilities),
-        image_url: uploadedImageUrl,
+        image_url: imageUrl,
       }
     }
 
@@ -219,8 +332,12 @@ export default function Admin() {
         name: currentForm.name.trim(),
         category: currentForm.category.trim(),
         area_label: currentForm.area_label.trim(),
+        address: currentForm.address.trim(),
+        opening_hours: currentForm.opening_hours.trim(),
+        contact: currentForm.contact.trim(),
+        facilities: splitCommaList(currentForm.facilities),
         ticket_price: Number(currentForm.ticket_price || 0),
-        image_url: uploadedImageUrl,
+        image_url: imageUrl,
         description: currentForm.description.trim(),
       }
     }
@@ -232,8 +349,12 @@ export default function Admin() {
         area_label: currentForm.area_label.trim(),
         price_estimate: Number(currentForm.price_estimate || 0),
         is_halal: Boolean(currentForm.is_halal),
-        image_url: uploadedImageUrl,
+        image_url: imageUrl,
         description: currentForm.description.trim(),
+        location: currentForm.location.trim(),
+        contact: currentForm.contact.trim(),
+        operating_hours: currentForm.operating_hours.trim(),
+        menu_items: splitCommaList(currentForm.menu_items),
       }
     }
 
@@ -246,7 +367,7 @@ export default function Admin() {
         price_per_trip: Number(currentForm.price_per_trip || 0),
         duration_label: currentForm.duration_label.trim(),
         facilities: splitCommaList(currentForm.facilities),
-        image_url: uploadedImageUrl,
+        image_url: imageUrl,
         description: currentForm.description.trim(),
       }
     }
@@ -259,7 +380,9 @@ export default function Admin() {
       duration_label: currentForm.duration_label.trim(),
       price_per_person: Number(currentForm.price_per_person || 0),
       highlights: splitCommaList(currentForm.highlights),
-      image_url: uploadedImageUrl,
+      included_items: splitCommaList(currentForm.included_items),
+      excluded_items: splitCommaList(currentForm.excluded_items),
+      image_url: imageUrl,
       description: currentForm.description.trim(),
     }
   }
@@ -271,7 +394,7 @@ export default function Admin() {
     if (!isAdmin) {
       setFeedback({
         type: 'error',
-        message: 'Hanya akun admin yang diizinkan menambah data katalog.',
+        message: 'Hanya akun admin yang diizinkan mengelola data katalog.',
       })
       return
     }
@@ -280,24 +403,33 @@ export default function Admin() {
     try {
       let uploadedImageUrl = null
       if (imageFile) {
-        uploadedImageUrl = await uploadCatalogImage(imageFile, activeTab)
+        uploadedImageUrl = await uploadCatalogImage(imageFile)
       }
 
-      const payload = buildPayload(activeTab, forms[activeTab], uploadedImageUrl)
-      const { error } = await supabase.from(activeTab).insert(payload)
-
-      if (error) {
-        throw new Error(`Gagal menyimpan data: ${error.message}`)
+      const currentRecord = records.find((item) => item.id === editingRecordId)
+      const payload = buildPayload(
+        activeTab,
+        forms[activeTab],
+        uploadedImageUrl,
+        currentRecord?.image_url
+      )
+      if (editingRecordId === null) {
+        await api.catalog.create(activeTab, payload)
+      } else {
+        await api.catalog.update(activeTab, editingRecordId, payload)
       }
 
       setForms((prev) => ({
         ...prev,
         [activeTab]: INITIAL_FORMS[activeTab],
       }))
+      setEditingRecordId(null)
       setImageFile(null)
       setFeedback({
         type: 'success',
-        message: 'Data dan gambar berhasil disimpan ke Supabase.',
+        message: editingRecordId === null
+          ? 'Data berhasil disimpan ke database.'
+          : 'Data berhasil diperbarui.',
       })
       fetchTableData(activeTab)
     } catch (err) {
@@ -312,11 +444,12 @@ export default function Admin() {
 
   async function handleDelete(id) {
     if (!isAdmin) return
-    const { error } = await supabase.from(activeTab).delete().eq('id', id)
-    if (error) {
+    try {
+      await api.catalog.remove(activeTab, id)
+    } catch (error) {
       setFeedback({
         type: 'error',
-        message: `Gagal menghapus data: ${error.message}`,
+        message: error.message,
       })
       return
     }
@@ -324,7 +457,42 @@ export default function Admin() {
       type: 'success',
       message: `Data #${id} berhasil dihapus.`,
     })
+    if (id === editingRecordId) {
+      setEditingRecordId(null)
+      setForms((prev) => ({ ...prev, [activeTab]: INITIAL_FORMS[activeTab] }))
+      setImageFile(null)
+    }
     fetchTableData(activeTab)
+  }
+
+  function handleEdit(item) {
+    setForms((prev) => ({
+      ...prev,
+      [activeTab]: formFromRecord(activeTab, item),
+    }))
+    setEditingRecordId(item.id)
+    setImageFile(null)
+    setFeedback({ type: '', message: '' })
+  }
+
+  function cancelEdit() {
+    setForms((prev) => ({ ...prev, [activeTab]: INITIAL_FORMS[activeTab] }))
+    setEditingRecordId(null)
+    setImageFile(null)
+    setFeedback({ type: '', message: '' })
+  }
+
+  async function handleBookingStatusChange(id, status) {
+    setSubmitting(true)
+    try {
+      await api.bookings.updateStatus(id, status)
+      setFeedback({ type: 'success', message: `Status permintaan #${id} diperbarui.` })
+      await fetchTableData('requests')
+    } catch (error) {
+      setFeedback({ type: 'error', message: error.message })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (authChecked && !isAdmin) {
@@ -336,8 +504,13 @@ export default function Admin() {
             Akses Khusus Admin
           </h1>
           <p className="text-xs text-gray-600 mt-1.5">
-            Halaman ini hanya dapat diakses menggunakan akun admin ({ADMIN_EMAIL}) melalui halaman Masuk.
+            Halaman ini hanya dapat diakses menggunakan akun admin melalui halaman Masuk.
           </p>
+          {authError && (
+            <p className="mt-3 text-xs text-red-700" role="alert">
+              Gagal memeriksa sesi: {authError}
+            </p>
+          )}
           <div className="mt-5 flex justify-center gap-3">
             <Link
               to="/login"
@@ -358,6 +531,7 @@ export default function Admin() {
   }
 
   const form = forms[activeTab]
+  const editingRecord = records.find((item) => item.id === editingRecordId)
 
   function getRecordTitle(item) {
     return item.name || item.title || `Item #${item.id}`
@@ -428,6 +602,15 @@ export default function Admin() {
           })}
         </div>
 
+        {activeTab === 'requests' ? (
+          <BookingRequests
+            records={records}
+            loading={loadingList}
+            submitting={submitting}
+            feedback={feedback}
+            onStatusChange={handleBookingStatusChange}
+          />
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Form Input */}
           <div className="lg:col-span-6">
@@ -436,9 +619,11 @@ export default function Admin() {
               className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-6 space-y-4"
             >
               <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
-                <PlusCircle className="w-4 h-4 text-ulosRed" />
+                {editingRecordId === null
+                  ? <PlusCircle className="w-4 h-4 text-ulosRed" />
+                  : <Pencil className="w-4 h-4 text-ulosRed" />}
                 <h2 className="font-heading font-extrabold text-base text-charcoalToba">
-                  Tambah Data — {TABS.find((t) => t.id === activeTab)?.label}
+                {editingRecordId === null ? 'Tambah Data' : 'Edit Data'} — {TABS.find((t) => t.id === activeTab)?.label}
                 </h2>
               </div>
 
@@ -577,6 +762,44 @@ export default function Admin() {
                     </div>
                   </div>
                   <div>
+                    <label className="block text-xs font-bold text-charcoalToba mb-1">Alamat / titik lokasi</label>
+                    <input
+                      type="text"
+                      value={form.address}
+                      onChange={(e) => handleFieldChange('address', e.target.value)}
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-charcoalToba mb-1">Jam operasional</label>
+                      <input
+                        type="text"
+                        value={form.opening_hours}
+                        onChange={(e) => handleFieldChange('opening_hours', e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-charcoalToba mb-1">Kontak</label>
+                      <input
+                        type="text"
+                        value={form.contact}
+                        onChange={(e) => handleFieldChange('contact', e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-charcoalToba mb-1">Fasilitas (pisahkan koma)</label>
+                      <input
+                        type="text"
+                        value={form.facilities}
+                        onChange={(e) => handleFieldChange('facilities', e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                      />
+                    </div>
+                  </div>
+                  <div>
                     <label className="block text-xs font-bold text-charcoalToba mb-1">Deskripsi</label>
                     <textarea
                       rows="3"
@@ -647,6 +870,44 @@ export default function Admin() {
                     />
                     <span>Tersedia / Bersertifikat Halal</span>
                   </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-charcoalToba mb-1">Lokasi</label>
+                      <input
+                        type="text"
+                        value={form.location}
+                        onChange={(e) => handleFieldChange('location', e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-charcoalToba mb-1">Jam operasional</label>
+                      <input
+                        type="text"
+                        value={form.operating_hours}
+                        onChange={(e) => handleFieldChange('operating_hours', e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-charcoalToba mb-1">Kontak</label>
+                      <input
+                        type="text"
+                        value={form.contact}
+                        onChange={(e) => handleFieldChange('contact', e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-charcoalToba mb-1">Menu tersedia (pisahkan koma)</label>
+                    <input
+                      type="text"
+                      value={form.menu_items}
+                      onChange={(e) => handleFieldChange('menu_items', e.target.value)}
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                    />
+                  </div>
                   <div>
                     <label className="block text-xs font-bold text-charcoalToba mb-1">Deskripsi</label>
                     <textarea
@@ -812,6 +1073,26 @@ export default function Admin() {
                       className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
                     />
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-charcoalToba mb-1">Termasuk (pisahkan koma)</label>
+                      <input
+                        type="text"
+                        value={form.included_items}
+                        onChange={(e) => handleFieldChange('included_items', e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-charcoalToba mb-1">Tidak termasuk (pisahkan koma)</label>
+                      <input
+                        type="text"
+                        value={form.excluded_items}
+                        onChange={(e) => handleFieldChange('excluded_items', e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label className="block text-xs font-bold text-charcoalToba mb-1">Deskripsi</label>
                     <textarea
@@ -845,20 +1126,22 @@ export default function Admin() {
                   />
                 </label>
 
-                {imagePreview && (
+                {(imagePreview || editingRecord?.image_url) && (
                   <div className="mt-3 relative rounded-xl overflow-hidden border border-gray-200">
                     <img
-                      src={imagePreview}
+                      src={imagePreview || editingRecord.image_url}
                       alt="Pratinjau gambar"
                       className="w-full h-44 object-cover"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setImageFile(null)}
-                      className="mt-2 w-full py-1.5 text-xs font-semibold text-ulosRed hover:underline"
-                    >
-                      Hapus gambar terpilih
-                    </button>
+                    {imageFile && (
+                      <button
+                        type="button"
+                        onClick={() => setImageFile(null)}
+                        className="mt-2 w-full py-1.5 text-xs font-semibold text-ulosRed hover:underline"
+                      >
+                        Batalkan gambar baru
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -868,8 +1151,19 @@ export default function Admin() {
                 disabled={submitting}
                 className="w-full py-2.5 px-4 rounded-xl bg-ulosRed hover:bg-deepMaroon disabled:opacity-60 text-white font-semibold text-sm transition shadow-sm"
               >
-                {submitting ? 'Mengunggah & Menyimpan...' : 'Simpan ke Supabase'}
+                {submitting
+                  ? editingRecordId === null ? 'Menyimpan...' : 'Memperbarui...'
+                  : editingRecordId === null ? 'Simpan ke database' : 'Simpan perubahan'}
               </button>
+              {editingRecordId !== null && (
+                <button
+                  type="button"
+                  onClick={cancelEdit}
+                  className="w-full py-2.5 px-4 rounded-xl border border-gray-200 text-charcoalToba font-semibold text-sm transition hover:bg-warmGray"
+                >
+                  Batal edit
+                </button>
+              )}
             </form>
           </div>
 
@@ -913,14 +1207,26 @@ export default function Admin() {
                           </div>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(item.id)}
-                        title="Hapus data"
-                        className="p-2 rounded-lg text-gray-500 hover:text-ulosRed hover:bg-white transition shrink-0"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(item)}
+                          title="Edit data"
+                          aria-label={`Edit ${getRecordTitle(item)}`}
+                          className="p-2 rounded-lg text-gray-500 hover:text-tobaTeal hover:bg-white transition"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item.id)}
+                          title="Hapus data"
+                          aria-label={`Hapus ${getRecordTitle(item)}`}
+                          className="p-2 rounded-lg text-gray-500 hover:text-ulosRed hover:bg-white transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -928,6 +1234,7 @@ export default function Admin() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   )

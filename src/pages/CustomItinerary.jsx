@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bookmark, Plus, Trash2 } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabaseClient'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { api } from '../lib/api'
 
 const STORAGE_KEY = 'parapatgo-itinerary-drafts'
 const CULINARY_PRICE_PER_PERSON = 50000
@@ -121,9 +121,17 @@ export default function CustomItinerary() {
   const location = useLocation()
   const navigate = useNavigate()
   const initialBoatBooking = location.state?.boatBooking
-  const initialBoatId = initialBoatBooking?.boatId
+  const initialItineraryItem = location.state?.itineraryItem
+  const initialActivityType = initialBoatBooking
+    ? 'boat'
+    : ACTIVITY_TYPES.some((type) => type.value === initialItineraryItem?.type)
+      ? initialItineraryItem.type
+      : ''
+  const initialItemId = initialBoatBooking?.boatId
     ? String(initialBoatBooking.boatId)
-    : ''
+    : initialActivityType && initialItineraryItem?.itemId
+      ? String(initialItineraryItem.itemId)
+      : ''
   const initialBookingDate =
     typeof initialBoatBooking?.date === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(initialBoatBooking.date)
@@ -136,6 +144,10 @@ export default function CustomItinerary() {
   const [boats, setBoats] = useState([])
   const [loading, setLoading] = useState(true)
   const [catalogError, setCatalogError] = useState('')
+  const [user, setUser] = useState(null)
+  const [savingItinerary, setSavingItinerary] = useState(false)
+  const [submittingBooking, setSubmittingBooking] = useState(false)
+  const [bookingError, setBookingError] = useState(null)
 
   const [title, setTitle] = useState('Liburan Toba Saya')
   const [startDate, setStartDate] = useState(initialBookingDate)
@@ -149,48 +161,66 @@ export default function CustomItinerary() {
     { id: 'day-2', offset: 1 },
   ])
   const [activities, setActivities] = useState(() =>
-    initialBoatId
+    initialItemId
       ? [
           {
             id: createId(),
             dayId: 'day-1',
-            type: 'boat',
-            itemId: initialBoatId,
+            type: initialActivityType,
+            itemId: initialItemId,
             time: '09:00',
           },
         ]
       : []
   )
   const [activityDayId, setActivityDayId] = useState('day-1')
-  const [activityType, setActivityType] = useState(initialBoatId ? 'boat' : 'destination')
-  const [activityItemId, setActivityItemId] = useState(initialBoatId)
+  const [activityType, setActivityType] = useState(initialActivityType || 'destination')
+  const [activityItemId, setActivityItemId] = useState(initialItemId)
   const [activityTime, setActivityTime] = useState('09:00')
   const [activityError, setActivityError] = useState('')
   const [initialSaved] = useState(readSavedItineraries)
   const [savedItineraries, setSavedItineraries] = useState(initialSaved.itineraries)
   const [storageError, setStorageError] = useState(initialSaved.error)
   const [feedback, setFeedback] = useState(
-    initialBoatId ? 'Kapal ditambahkan ke itinerary. Ketersediaan dan harga final perlu dikonfirmasi.' : ''
+    initialItemId ? 'Pilihan ditambahkan ke itinerary. Ketersediaan dan harga final perlu dikonfirmasi.' : ''
   )
 
   useEffect(() => {
     async function loadCatalogs() {
       try {
-        const results = await Promise.all([
-          supabase.from('hotels').select('*').order('id', { ascending: true }),
-          supabase.from('destinations').select('*').order('id', { ascending: true }),
-          supabase.from('culinaries').select('*').order('id', { ascending: true }),
-          supabase.from('boats').select('*').order('id', { ascending: true }),
+        const [results, currentUser] = await Promise.all([
+          Promise.all([
+            api.catalog.list('hotels'),
+            api.catalog.list('destinations'),
+            api.catalog.list('culinaries'),
+            api.catalog.list('boats'),
+          ]),
+          api.auth.me(),
         ])
-        const failedResult = results.find((result) => result.error)
-        if (failedResult) {
-          throw failedResult.error
-        }
 
-        setHotels(results[0].data || [])
-        setDestinations(results[1].data || [])
-        setCulinaries(results[2].data || [])
-        setBoats(results[3].data || [])
+        setHotels(results[0])
+        setDestinations(results[1])
+        setCulinaries(results[2])
+        setBoats(results[3])
+        setUser(currentUser)
+        if (currentUser) {
+          try {
+            const saved = await api.itineraries.list()
+            const accountItineraries = saved.map((itinerary) => ({
+              id: `account-${itinerary.id}`,
+              serverId: itinerary.id,
+              title: itinerary.title,
+              startDate: itinerary.start_date,
+              people: Number(itinerary.people),
+              days: itinerary.days,
+              activities: itinerary.activities,
+              total: Number(itinerary.estimate_total || 0),
+            }))
+            setSavedItineraries([...accountItineraries, ...initialSaved.itineraries])
+          } catch (error) {
+            setStorageError(error.message)
+          }
+        }
       } catch (error) {
         setCatalogError(
           error instanceof Error
@@ -203,10 +233,10 @@ export default function CustomItinerary() {
     }
 
     loadCatalogs()
-  }, [])
+  }, [initialSaved.itineraries])
 
   useEffect(() => {
-    if (location.state?.boatBooking) {
+    if (location.state?.boatBooking || location.state?.itineraryItem) {
       navigate(location.pathname, { replace: true, state: null })
     }
   }, [location.pathname, location.state, navigate])
@@ -276,23 +306,6 @@ export default function CustomItinerary() {
     }
   }, [activities, boats, culinaries, destinations, hotels, people])
 
-  const orderMessage = [
-    `Halo ParapatGo, saya ingin menanyakan itinerary "${title || 'Liburan Toba Saya'}".`,
-    `Tanggal mulai: ${startDate}`,
-    `Jumlah orang: ${Math.max(1, Number(people) || 1)}`,
-    `Durasi: ${days.length} hari`,
-    ...activities.map((activity) => {
-      const dayIndex = days.findIndex((day) => day.id === activity.dayId)
-      const choice = getActivityChoice(activity, { hotels, destinations, boats, culinaries })
-      const typeLabel =
-        ACTIVITY_TYPES.find((type) => type.value === activity.type)?.label || 'Aktivitas'
-      return `${getDateForOffset(startDate, days[dayIndex]?.offset || 0)} ${activity.time}: ${typeLabel} - ${choice?.name || 'Pilihan tidak tersedia'}`
-    }),
-    `Estimasi biaya: ${formatRupiah(summary.total)}`,
-    'Saya memahami harga bersifat indikatif dan ingin mengonfirmasi ketersediaan serta harga final.',
-  ].join('\n')
-  const orderUrl = `https://wa.me/6281260002026?text=${encodeURIComponent(orderMessage)}`
-
   function addActivity(event) {
     event.preventDefault()
     const choice = activityChoices.find((item) => item.id === selectedActivityItemId)
@@ -338,7 +351,7 @@ export default function CustomItinerary() {
     setActivities((current) => current.filter((activity) => activity.id !== activityId))
   }
 
-  function saveItinerary() {
+  async function saveItinerary() {
     if (!title.trim() || !startDate || Number(people) < 1) {
       setFeedback('Lengkapi judul, tanggal mulai, dan jumlah orang terlebih dahulu.')
       return
@@ -354,19 +367,37 @@ export default function CustomItinerary() {
       total: summary.total,
       savedAt: new Date().toISOString(),
     }
-    const nextSaved = [itinerary, ...savedItineraries]
 
+    setSavingItinerary(true)
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextSaved))
-      setSavedItineraries(nextSaved)
-      setFeedback('Itinerary tersimpan di browser ini.')
+      if (user) {
+        const result = await api.itineraries.create({
+          title: itinerary.title,
+          start_date: startDate,
+          people: itinerary.people,
+          days,
+          activities,
+          estimate_total: summary.total,
+        })
+        setSavedItineraries((current) => [
+          { ...itinerary, id: `account-${result.id}`, serverId: result.id },
+          ...current,
+        ])
+        setFeedback('Itinerary disimpan ke akun Anda.')
+      } else {
+        const nextSaved = [itinerary, ...savedItineraries]
+        window.localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify(nextSaved.filter((item) => !item.serverId))
+        )
+        setSavedItineraries(nextSaved)
+        setFeedback('Draf tersimpan di browser ini. Masuk untuk menyimpannya ke akun.')
+      }
       setStorageError('')
     } catch (error) {
-      setStorageError(
-        error instanceof Error
-          ? `Itinerary tidak dapat disimpan: ${error.message}`
-          : 'Itinerary tidak dapat disimpan di browser ini.'
-      )
+      setStorageError(`Itinerary tidak dapat disimpan: ${error.message}`)
+    } finally {
+      setSavingItinerary(false)
     }
   }
 
@@ -380,12 +411,21 @@ export default function CustomItinerary() {
     setFeedback(`Draft "${itinerary.title}" dimuat.`)
   }
 
-  function deleteSavedItinerary(itineraryId) {
-    const nextSaved = savedItineraries.filter((itinerary) => itinerary.id !== itineraryId)
+  async function deleteSavedItinerary(itinerary) {
+    if (itinerary.serverId) {
+      try {
+        await api.itineraries.remove(itinerary.serverId)
+      } catch (error) {
+        setStorageError(`Itinerary tidak dapat dihapus: ${error.message}`)
+        return
+      }
+    }
+    const nextSaved = savedItineraries.filter((item) => item.id !== itinerary.id)
+    setSavedItineraries(nextSaved)
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextSaved))
-      setSavedItineraries(nextSaved)
-      setFeedback('Itinerary tersimpan dihapus.')
+      const localDrafts = nextSaved.filter((item) => !item.serverId)
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(localDrafts))
+      setFeedback(itinerary.serverId ? 'Itinerary dihapus dari akun.' : 'Draf itinerary dihapus.')
       setStorageError('')
     } catch (error) {
       setStorageError(
@@ -393,6 +433,32 @@ export default function CustomItinerary() {
           ? `Itinerary tidak dapat dihapus: ${error.message}`
           : 'Itinerary tidak dapat dihapus dari browser ini.'
       )
+    }
+  }
+
+  async function submitItineraryRequest() {
+    setBookingError(null)
+    if (activities.length === 0) {
+      setBookingError(new Error('Tambahkan minimal satu aktivitas sebelum mengirim permintaan.'))
+      return
+    }
+    setSubmittingBooking(true)
+    try {
+      await api.bookings.create({
+        kind: 'itinerary',
+        item_name: title.trim() || 'Itinerary perjalanan',
+        start_date: startDate,
+        guest_count: Math.max(1, Number(people) || 1),
+        room_count: 1,
+        estimate_total: summary.total,
+        notes: '',
+        itinerary: { days, activities },
+      })
+      navigate('/pesanan')
+    } catch (error) {
+      setBookingError(error)
+    } finally {
+      setSubmittingBooking(false)
     }
   }
 
@@ -693,24 +759,35 @@ export default function CustomItinerary() {
               <button
                 type="button"
                 onClick={saveItinerary}
+                disabled={savingItinerary}
                 className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-charcoalToba transition hover:border-tobaTeal hover:text-tobaTeal active:bg-warmGray"
               >
                 <Bookmark className="h-4 w-4" aria-hidden="true" />
-                Simpan Itinerary
+                {savingItinerary ? 'Menyimpan...' : user ? 'Simpan ke Akun' : 'Simpan Draf'}
               </button>
-              <a
-                href={orderUrl}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={submitItineraryRequest}
+                disabled={submittingBooking}
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-ulosRed px-4 py-2.5 text-sm font-bold text-white transition hover:bg-deepMaroon active:scale-[0.99]"
               >
-                Pesan Itinerary Ini
-              </a>
+                {submittingBooking ? 'Mengirim...' : 'Ajukan Permintaan Itinerary'}
+              </button>
 
               {feedback && (
                 <p className="text-xs text-tobaTeal" role="status">
                   {feedback}
                 </p>
+              )}
+              {bookingError && (
+                <div className="text-xs text-red-700" role="alert">
+                  <p>{bookingError.message}</p>
+                  {bookingError.status === 401 && (
+                    <Link to="/login" className="mt-1 inline-block font-semibold underline">
+                      Masuk untuk mengajukan permintaan
+                    </Link>
+                  )}
+                </div>
               )}
               {storageError && (
                 <p className="text-xs text-red-700" role="alert">
@@ -721,7 +798,7 @@ export default function CustomItinerary() {
               <div className="border-t border-gray-100 pt-4">
                 <h2 className="text-sm font-bold text-charcoalToba">Itinerary Tersimpan</h2>
                 <p className="mb-3 mt-1 text-xs text-gray-500">
-                  Draft hanya tersimpan di browser ini.
+                  Draf bisa tersimpan lokal; itinerary akun tersimpan di database.
                 </p>
                 {savedItineraries.length === 0 ? (
                   <p className="text-xs text-gray-500">Belum ada itinerary tersimpan di browser ini.</p>
@@ -737,7 +814,7 @@ export default function CustomItinerary() {
                             {itinerary.title}
                           </p>
                           <p className="mt-1 text-[11px] text-gray-500">
-                            {itinerary.days.length} hari · {formatRupiah(itinerary.total)}
+                            {itinerary.days.length} hari · {formatRupiah(itinerary.total)} · {itinerary.serverId ? 'Akun' : 'Draf lokal'}
                           </p>
                         </div>
                         <div className="flex shrink-0 gap-1">
@@ -750,7 +827,7 @@ export default function CustomItinerary() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => deleteSavedItinerary(itinerary.id)}
+                            onClick={() => deleteSavedItinerary(itinerary)}
                             aria-label={`Hapus itinerary ${itinerary.title}`}
                             className="min-h-10 rounded px-2 text-xs text-gray-600 hover:bg-gray-100 hover:text-ulosRed active:opacity-70"
                           >

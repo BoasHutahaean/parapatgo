@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Lock, Mail, Phone, User } from 'lucide-react'
-import { supabase } from '../lib/supabaseClient'
-
-const ADMIN_EMAIL = 'admin@parapatgo.id'
+import { api } from '../lib/api'
 
 export default function Register() {
   const navigate = useNavigate()
@@ -20,48 +18,25 @@ export default function Register() {
     setErrorMsg('')
     setInfoMsg('')
 
-    const cleanEmail = email.trim().toLowerCase()
-    if (cleanEmail === ADMIN_EMAIL) {
-      setErrorMsg('Email ini dicadangkan untuk akun admin dan tidak dapat didaftarkan di sini.')
-      return
-    }
-
     setLoading(true)
-
-    const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password,
-      options: {
-        data: {
-          full_name: fullName.trim(),
-          phone: phone.trim(),
-        },
-      },
-    })
-
-    if (error) {
-      setLoading(false)
-      setErrorMsg(error.message)
-      return
-    }
-
-    if (data?.user?.id) {
-      await supabase.from('profiles').upsert({
-        id: data.user.id,
+    try {
+      const result = await api.auth.register({
         full_name: fullName.trim(),
         phone: phone.trim(),
-        role: 'user',
+        email: email.trim().toLowerCase(),
+        password,
       })
-    }
-
-    setLoading(false)
-
-    if (data?.session) {
-      navigate('/')
-    } else {
-      setInfoMsg(
-        'Pendaftaran akun pengguna berhasil! Silakan cek email Anda jika verifikasi aktif, lalu masuk melalui halaman Masuk.'
-      )
+      if (result.session) {
+        navigate('/')
+      } else {
+        setInfoMsg(
+          'Pendaftaran berhasil. Silakan cek email untuk verifikasi akun, lalu masuk setelah verifikasi selesai.'
+        )
+      }
+    } catch (error) {
+      setErrorMsg(error.message)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -154,10 +129,10 @@ export default function Register() {
                 id="reg-password"
                 type="password"
                 required
-                minLength={6}
+                minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimal 6 karakter"
+                placeholder="Minimal 8 karakter"
                 className="bg-transparent text-sm w-full focus:outline-none"
               />
             </div>

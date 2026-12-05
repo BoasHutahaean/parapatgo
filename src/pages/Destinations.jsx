@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
-import { supabase } from '../lib/supabaseClient'
+import { MapPin, Search } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { api } from '../lib/api'
 
 const CATEGORIES = ['Semua', 'Danau', 'Alam', 'Sejarah', 'Budaya', 'Ekowisata']
 const CATEGORY_TERMS = {
@@ -26,6 +27,7 @@ const formatRupiah = (amount) => {
 }
 
 export default function Destinations() {
+  const navigate = useNavigate()
   const [destinations, setDestinations] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -35,12 +37,7 @@ export default function Destinations() {
   useEffect(() => {
     async function fetchDestinations() {
       try {
-        const { data, error } = await supabase
-          .from('destinations')
-          .select('*')
-          .order('id', { ascending: true })
-        if (error) throw error
-        setDestinations(data || [])
+        setDestinations(await api.catalog.list('destinations'))
       } catch (error) {
         setLoadError(
           error instanceof Error
@@ -181,14 +178,54 @@ export default function Destinations() {
                     <p className="text-xs text-gray-500 mt-1.5 line-clamp-3">
                       {dest.description}
                     </p>
+                    {(dest.address || dest.opening_hours || dest.contact) && (
+                      <div className="mt-3 space-y-1 text-[11px] text-gray-600">
+                        {dest.address && (
+                          <p className="flex items-start gap-1">
+                            <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
+                            {dest.address}
+                          </p>
+                        )}
+                        {dest.opening_hours && <p>Jam: {dest.opening_hours}</p>}
+                        {dest.contact && <p>Kontak: {dest.contact}</p>}
+                      </div>
+                    )}
+                    {Array.isArray(dest.facilities) && dest.facilities.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {dest.facilities.map((facility) => (
+                          <span key={facility} className="rounded bg-warmGray px-2 py-1 text-[10px] text-gray-600">
+                            {facility}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between text-xs">
-                  <span className="text-gray-600">Tiket masuk</span>
-                  <span className="font-heading font-bold text-ulosRed">
-                    {formatRupiah(dest.ticket_price)}
-                  </span>
+                <div className="border-t border-gray-100 px-4 py-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-gray-600">Tiket masuk</span>
+                    <span className="font-heading font-bold text-ulosRed">{formatRupiah(dest.ticket_price)}</span>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([dest.name, dest.address || dest.area_label].filter(Boolean).join(' '))}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex-1 rounded-lg border border-gray-200 px-2 py-2 text-center text-[11px] font-semibold text-charcoalToba hover:border-tobaTeal"
+                    >
+                      Lihat peta
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/itinerary', {
+                        state: { itineraryItem: { type: 'destination', itemId: String(dest.id) } },
+                      })}
+                      className="flex-1 rounded-lg bg-ulosRed px-2 py-2 text-[11px] font-semibold text-white hover:bg-deepMaroon"
+                    >
+                      Tambah ke rencana
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

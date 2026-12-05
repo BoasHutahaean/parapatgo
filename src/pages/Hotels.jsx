@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { supabase } from '../lib/supabaseClient'
+import { api } from '../lib/api'
+import BookingRequestDialog from '../components/BookingRequestDialog'
 
 const FACILITY_OPTIONS = ['Kolam renang', 'Restoran', 'Wi-Fi', 'Parkir', 'Lake view']
 
@@ -23,6 +24,8 @@ export default function Hotels() {
   const [searchParams] = useSearchParams()
   const [hotels, setHotels] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [bookingHotel, setBookingHotel] = useState(null)
 
   const initialQuery = searchParams.get('q') || ''
   const checkIn = formatSearchDate(searchParams.get('checkin'))
@@ -43,15 +46,13 @@ export default function Hotels() {
   useEffect(() => {
     async function fetchHotels() {
       setLoading(true)
-      const { data, error } = await supabase
-        .from('hotels')
-        .select('*')
-        .order('id', { ascending: true })
-
-      if (!error && data) {
-        setHotels(data)
+      try {
+        setHotels(await api.catalog.list('hotels'))
+      } catch (error) {
+        setLoadError(error.message)
+      } finally {
+        setLoading(false)
       }
-      setLoading(false)
     }
     fetchHotels()
   }, [])
@@ -225,6 +226,10 @@ export default function Hotels() {
 
           {loading ? (
             <p className="text-sm text-gray-500">Memuat daftar hotel...</p>
+          ) : loadError ? (
+            <div className="bg-white rounded-xl border border-red-200 p-6 text-sm text-red-700" role="alert">
+              Gagal memuat hotel: {loadError}
+            </div>
           ) : filteredHotels.length === 0 ? (
             <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
               Tidak ada hotel yang sesuai dengan filter saat ini.
@@ -275,12 +280,26 @@ export default function Hotels() {
                         / malam
                       </span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setBookingHotel(hotel)}
+                      className="mt-4 w-full rounded-lg bg-ulosRed px-3 py-2.5 text-xs font-semibold text-white hover:bg-deepMaroon"
+                    >
+                      Lihat detail &amp; minta kamar
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
           )}
         </div>
+        {bookingHotel && (
+          <BookingRequestDialog
+            item={bookingHotel}
+            kind="hotel"
+            onClose={() => setBookingHotel(null)}
+          />
+        )}
       </div>
     </div>
   )

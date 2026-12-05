@@ -14,7 +14,7 @@ import {
   Utensils,
   Users,
 } from 'lucide-react'
-import { supabase } from '../lib/supabaseClient'
+import { api } from '../lib/api'
 
 const formatRupiah = (amount) =>
   new Intl.NumberFormat('id-ID', {
@@ -106,31 +106,27 @@ export default function Home() {
     async function loadHomeData() {
       setLoading(true)
       const results = await Promise.allSettled([
-        supabase.from('hotels').select('*').order('id', { ascending: false }).limit(4),
-        supabase.from('destinations').select('*').order('id', { ascending: false }).limit(4),
-        supabase.from('tour_packages').select('*').order('id', { ascending: false }).limit(10),
-        supabase.from('culinaries').select('*').order('id', { ascending: false }).limit(4),
+        api.catalog.list('hotels').then((items) => items.slice(-4).reverse()),
+        api.catalog.list('destinations').then((items) => items.slice(-4).reverse()),
+        api.catalog.list('tour_packages').then((items) => items.slice(-10).reverse()),
+        api.catalog.list('culinaries').then((items) => items.slice(-4).reverse()),
       ])
       const labels = ['hotels', 'destinations', 'tour packages', 'culinaries']
       results.forEach((result, index) => {
         if (result.status === 'rejected') {
           console.error(`Unable to load homepage ${labels[index]}`, result.reason)
-        } else if (result.value.error) {
-          console.error(`Unable to load homepage ${labels[index]}`, result.value.error)
         }
       })
-      const [hotelResult, destinationResult, packageResult, culinaryResult] = results.map(
+      const [hotelData, destinationData, packageData, culinaryData] = results.map(
         (result) => (result.status === 'fulfilled' ? result.value : null)
       )
 
-      if (hotelResult?.data) setHotels(hotelResult.data)
-      if (destinationResult?.data) setDestinations(destinationResult.data)
-      if (packageResult?.data) setPackages(packageResult.data)
-      if (culinaryResult?.data) setCulinaries(culinaryResult.data)
+      if (hotelData) setHotels(hotelData)
+      if (destinationData) setDestinations(destinationData)
+      if (packageData) setPackages(packageData)
+      if (culinaryData) setCulinaries(culinaryData)
       setLoadWarning(
-        results.some(
-          (result) => result.status === 'rejected' || Boolean(result.value.error)
-        )
+        results.some((result) => result.status === 'rejected')
       )
       setLoading(false)
     }

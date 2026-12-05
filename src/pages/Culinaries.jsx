@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search, Utensils } from 'lucide-react'
-import { supabase } from '../lib/supabaseClient'
+import { api } from '../lib/api'
+import BookingRequestDialog from '../components/BookingRequestDialog'
 
 const FILTERS = ['Semua', 'Batak', 'Halal', 'Kopi', 'Seafood', 'Asia']
 const FILTER_TERMS = {
@@ -29,16 +30,12 @@ export default function Culinaries() {
   const [loadError, setLoadError] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [activeFilter, setActiveFilter] = useState('Semua')
+  const [bookingItem, setBookingItem] = useState(null)
 
   useEffect(() => {
     async function fetchCulinaries() {
       try {
-        const { data, error } = await supabase
-          .from('culinaries')
-          .select('*')
-          .order('id', { ascending: true })
-        if (error) throw error
-        setCulinaries(data || [])
+        setCulinaries(await api.catalog.list('culinaries'))
       } catch (error) {
         setLoadError(
           error instanceof Error
@@ -191,14 +188,33 @@ export default function Culinaries() {
                     {item.description && (
                       <p className="text-xs text-gray-500 mt-2 line-clamp-3">{item.description}</p>
                     )}
+                    {Array.isArray(item.menu_items) && item.menu_items.length > 0 && (
+                      <p className="mt-2 text-[11px] text-gray-600">
+                        Menu: {item.menu_items.join(', ')}
+                      </p>
+                    )}
+                    {(item.operating_hours || item.contact) && (
+                      <p className="mt-1 text-[11px] text-gray-500">
+                        {[item.operating_hours, item.contact].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between text-xs">
-                  <span className="text-gray-600">Perkiraan harga</span>
-                  <span className="font-heading font-bold text-ulosRed">
-                    {formatRupiah(item.price_estimate ?? item.price_range)}
-                  </span>
+                <div className="border-t border-gray-100 px-4 py-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-gray-600">Perkiraan harga / orang</span>
+                    <span className="font-heading font-bold text-ulosRed">
+                      {formatRupiah(item.price_estimate ?? item.price_range)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBookingItem(item)}
+                    className="mt-3 w-full rounded-lg bg-ulosRed px-3 py-2.5 text-xs font-semibold text-white hover:bg-deepMaroon"
+                  >
+                    Reservasi meja
+                  </button>
                 </div>
               </div>
             ))}
@@ -206,6 +222,13 @@ export default function Culinaries() {
           </>
         )}
       </div>
+      {bookingItem && (
+        <BookingRequestDialog
+          item={bookingItem}
+          kind="culinary"
+          onClose={() => setBookingItem(null)}
+        />
+      )}
     </div>
   )
 }

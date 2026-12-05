@@ -81,8 +81,8 @@ export default function Footer() {
             </h3>
             <ul className="space-y-2.5 text-xs text-gray-300">
               <li>
-                <Link to="/itinerary" className="hover:text-white transition">
-                  Pesanan &amp; Itinerary Saya
+                <Link to="/pesanan" className="hover:text-white transition">
+                  Pesanan Saya
                 </Link>
               </li>
               <li>

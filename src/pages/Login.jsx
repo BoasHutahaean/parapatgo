@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Lock, Mail } from 'lucide-react'
-import { supabase } from '../lib/supabaseClient'
+import { api } from '../lib/api'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -15,19 +15,14 @@ export default function Login() {
     setErrorMsg('')
     setLoading(true)
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    })
-
-    setLoading(false)
-
-    if (error) {
+    try {
+      await api.auth.login({ email: email.trim(), password })
+      navigate('/')
+    } catch (error) {
       setErrorMsg(error.message)
-      return
+    } finally {
+      setLoading(false)
     }
-
-    navigate('/')
   }
 
   return (

@@ -6,11 +6,12 @@ import Hotels from './pages/Hotels'
 import Destinations from './pages/Destinations'
 import Culinaries from './pages/Culinaries'
 import Boats from './pages/Boats'
-import Packages from './pages/Packages'
+import Packages from './pages/packages'
 import CustomItinerary from './pages/CustomItinerary'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Admin from './pages/Admin'
+import Orders from './pages/Orders'
 
 const hashRoutePaths = {
   '#hotel': '/hotel',
@@ -46,6 +47,7 @@ function AppLayout() {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/pesanan" element={<Orders />} />
           </Routes>
         </div>
       </main>

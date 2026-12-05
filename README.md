@@ -1,16 +1,32 @@
-# React + Vite
+# ParapatGo
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+ParapatGo uses Supabase for authentication, catalog data, booking requests, and saved itineraries. The current page layouts and customer/admin workflows remain in the React application.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Make sure the repository-root `.env` has `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Do not share or commit secret keys.
+2. Install dependencies with `npm install`.
+3. Run `npm run dev` and open the Vite URL shown in the terminal.
 
-## React Compiler
+There is no PHP API process or Vite API proxy in the Supabase setup.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Supabase setup
 
-## Expanding the Oxlint configuration
+The existing Supabase project should retain its `profiles` table and the catalog tables `hotels`, `destinations`, `culinaries`, `boats`, and `tour_packages`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Run `supabase/workflows.sql` once in the Supabase SQL Editor to add booking requests, saved itineraries, row-level security policies, and the `catalog-images` storage bucket. The script does not seed or delete catalog records.
+
+The app recognizes `admin@parapatgo.id` as the original admin account. To grant admin access to another existing Supabase Auth user, update that user's profile role in the SQL Editor:
+
+```sql
+UPDATE public.profiles
+SET role = 'admin'
+WHERE id = (
+  SELECT id FROM auth.users
+  WHERE lower(email) = lower('your-admin-email@example.com')
+);
+```
+
+Public registration creates customer accounts. Supabase email-confirmation and rate limits are controlled by the Supabase project; configure a custom SMTP provider there if signup email limits are reached.
+
+The previous local MySQL database was not deleted, but the application no longer connects to it. Its admin account is not part of Supabase Auth.

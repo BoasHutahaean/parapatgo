@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Anchor, CalendarDays, Clock3, LifeBuoy, MapPin, Users, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabaseClient'
+import { api } from '../lib/api'
 
 function getToday() {
   const date = new Date()
@@ -35,12 +35,7 @@ export default function Boats() {
   useEffect(() => {
     async function fetchBoats() {
       try {
-        const { data, error } = await supabase
-          .from('boats')
-          .select('*')
-          .order('id', { ascending: true })
-        if (error) throw error
-        setBoats(data || [])
+        setBoats(await api.catalog.list('boats'))
       } catch (error) {
         setLoadError(
           error instanceof Error

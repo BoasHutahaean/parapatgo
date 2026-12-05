@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LogOut, Menu, Shield, X } from 'lucide-react'
-import { supabase } from '../lib/supabaseClient'
-
-const ADMIN_EMAIL = 'admin@parapatgo.id'
+import { api } from '../lib/api'
 
 const navItems = [
   { label: 'Beranda', to: '/' },
@@ -20,37 +18,50 @@ export default function Navbar() {
   const location = useLocation()
   const [user, setUser] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [authError, setAuthError] = useState('')
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data?.user ?? null)
-    })
+    let active = true
+    const refreshUser = () => api.auth.me()
+      .then((currentUser) => {
+        if (!active) return
+        setUser(currentUser)
+        setAuthError('')
+      })
+      .catch((error) => {
+        if (active) setAuthError(error.message)
+      })
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-    })
-
+    refreshUser()
+    window.addEventListener('parapatgo:auth-changed', refreshUser)
     return () => {
-      listener.subscription.unsubscribe()
+      active = false
+      window.removeEventListener('parapatgo:auth-changed', refreshUser)
     }
   }, [])
 
   async function handleLogout() {
-    await supabase.auth.signOut()
-    setMobileOpen(false)
-    navigate('/login')
+    try {
+      await api.auth.logout()
+      setUser(null)
+      setAuthError('')
+      setMobileOpen(false)
+      navigate('/login')
+    } catch (error) {
+      setAuthError(error.message)
+    }
   }
 
-  const isAdmin = (user?.email || '').toLowerCase() === ADMIN_EMAIL
-  const displayName =
-    user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Pengguna'
+  const isAdmin = user?.role === 'admin'
+  const displayName = user?.full_name || user?.email?.split('@')[0] || 'Pengguna'
 
   function isActiveRoute(item) {
     return location.pathname === item.to
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-gray-200">
+    <>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         <Link to="/" className="flex items-center gap-2.5 shrink-0">
           <img
@@ -89,6 +100,14 @@ export default function Navbar() {
                 {isAdmin ? 'Admin · ' : 'Halo, '}
                 {displayName}
               </span>
+              {!isAdmin && (
+                <Link
+                  to="/pesanan"
+                  className="px-3 py-2 text-xs font-semibold text-charcoalToba hover:text-ulosRed"
+                >
+                  Pesanan
+                </Link>
+              )}
               {isAdmin && (
                 <Link
                   to="/admin"
@@ -164,6 +183,15 @@ export default function Navbar() {
           <div className="pt-3 border-t border-gray-100 flex items-center gap-2">
             {user ? (
               <>
+                {!isAdmin && (
+                  <Link
+                    to="/pesanan"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex-1 rounded-lg border border-gray-200 py-2 px-3 text-center text-xs font-semibold text-charcoalToba"
+                  >
+                    Pesanan
+                  </Link>
+                )}
                 {isAdmin && (
                   <Link
                     to="/admin"
@@ -203,6 +231,12 @@ export default function Navbar() {
           </div>
         </div>
       )}
-    </header>
+      </header>
+      {authError && (
+        <p className="bg-red-50 px-4 py-2 text-center text-xs text-red-700" role="alert">
+          Status akun tidak dapat dimuat: {authError}
+        </p>
+      )}
+    </>
   )
 }
