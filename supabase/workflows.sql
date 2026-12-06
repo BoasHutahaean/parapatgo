@@ -58,6 +58,23 @@ ALTER TABLE public.tour_packages
   ADD COLUMN IF NOT EXISTS excluded_items text[] NOT NULL DEFAULT '{}'::text[],
   ADD COLUMN IF NOT EXISTS schedule text[] NOT NULL DEFAULT '{}'::text[];
 
+ALTER TABLE public.hotels
+  ADD COLUMN IF NOT EXISTS rating numeric;
+
+ALTER TABLE public.destinations
+  ADD COLUMN IF NOT EXISTS area_label text,
+  ADD COLUMN IF NOT EXISTS contact text;
+
+ALTER TABLE public.culinaries
+  ADD COLUMN IF NOT EXISTS contact text,
+  ADD COLUMN IF NOT EXISTS operating_hours text,
+  ADD COLUMN IF NOT EXISTS menu_items text[] NOT NULL DEFAULT '{}'::text[];
+
+ALTER TABLE public.boats
+  ADD COLUMN IF NOT EXISTS boat_type text,
+  ADD COLUMN IF NOT EXISTS departure_port text,
+  ADD COLUMN IF NOT EXISTS facilities text[] NOT NULL DEFAULT '{}'::text[];
+
 INSERT INTO public.tour_packages (
   title,
   package_type,
@@ -482,3 +499,5 @@ BEGIN
   END IF;
 END
 $$;
+
+NOTIFY pgrst, 'reload schema';

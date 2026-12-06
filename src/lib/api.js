@@ -178,7 +178,9 @@ async function createBooking(booking) {
     itemName = item.name || item.title
 
     if (kind === 'hotel') {
-      estimate = Number(item.price_per_night || 0) * countNights(startDate, endDate) * roomCount
+      estimate = Number(item.price_per_night ?? item.price_min ?? 0) *
+        countNights(startDate, endDate) *
+        roomCount
     } else if (kind === 'culinary') {
       const requestedItems = booking.menu_items || []
       if (!Array.isArray(requestedItems)) {
@@ -194,7 +196,7 @@ async function createBooking(booking) {
       if (guestCount > Number(item.capacity || 0)) {
         throw requestError('Jumlah penumpang melebihi kapasitas kapal.', 422)
       }
-      estimate = Number(item.price_per_trip || 0)
+      estimate = Number(item.price_per_trip ?? item.price ?? 0)
     } else {
       estimate = Number(item.price_per_person || 0) * guestCount
     }

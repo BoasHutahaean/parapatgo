@@ -30,7 +30,7 @@ export default function BookingRequestDialog({ item, kind, onClose }) {
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(false)
 
-  const nightlyRate = Number(item.price_per_night || 0)
+  const nightlyRate = Number(item.price_per_night ?? item.price_min ?? 0)
   const nights = Math.max(1, Math.round((new Date(`${endDate}T00:00:00`) - new Date(`${startDate}T00:00:00`)) / 86400000))
   const estimate = kind === 'hotel'
     ? nightlyRate * nights * Number(roomCount || 1)
@@ -38,7 +38,7 @@ export default function BookingRequestDialog({ item, kind, onClose }) {
       ? Number(item.price_estimate || 0) * Number(guestCount || 1)
       : kind === 'package'
         ? Number(item.price_per_person || 0) * Number(guestCount || 1)
-        : Number(item.price_per_trip || 0)
+        : Number(item.price_per_trip ?? item.price ?? 0)
 
   async function submit(event) {
     event.preventDefault()

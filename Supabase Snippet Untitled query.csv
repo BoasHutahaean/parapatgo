@@ -1,0 +1,59 @@
+table_name,column_name,data_type,udt_name,is_nullable,column_default
+boats,id,bigint,int8,NO,null
+boats,route,text,text,YES,null
+boats,name,text,text,NO,null
+boats,description,text,text,YES,null
+boats,capacity,text,text,YES,null
+boats,hours,text,text,YES,null
+boats,operator,text,text,YES,null
+boats,price,numeric,numeric,YES,null
+boats,unit,text,text,YES,null
+boats,per_person,boolean,bool,YES,false
+boats,image,text,text,YES,null
+culinaries,id,bigint,int8,NO,null
+culinaries,name,text,text,NO,null
+culinaries,specialty,text,text,YES,null
+culinaries,price_range,text,text,YES,null
+culinaries,location,text,text,YES,null
+culinaries,is_halal,boolean,bool,YES,false
+culinaries,image_url,text,text,YES,null
+culinaries,created_at,timestamp with time zone,timestamptz,YES,now()
+culinaries,area_label,text,text,YES,'Parapat'::text
+culinaries,price_estimate,numeric,numeric,YES,0
+culinaries,description,text,text,YES,''::text
+culinaries,spot_name,text,text,YES,''::text
+destinations,id,bigint,int8,NO,null
+destinations,name,text,text,NO,null
+destinations,category,text,text,YES,null
+destinations,address,text,text,YES,null
+destinations,description,text,text,YES,null
+destinations,ticket_text,text,text,YES,null
+destinations,ticket_price,numeric,numeric,YES,null
+destinations,verified,boolean,bool,YES,false
+destinations,hours,text,text,YES,null
+destinations,pic,text,text,YES,null
+destinations,activities,ARRAY,_text,YES,null
+destinations,facilities,ARRAY,_text,YES,null
+destinations,image,text,text,YES,null
+hotels,id,bigint,int8,NO,null
+hotels,name,text,text,NO,null
+hotels,area,text,text,YES,null
+hotels,address,text,text,YES,null
+hotels,price_min,numeric,numeric,YES,null
+hotels,image,text,text,YES,null
+hotels,facilities,ARRAY,_text,YES,null
+hotels,rooms,jsonb,jsonb,YES,null
+tour_packages,id,bigint,int8,NO,null
+tour_packages,title,text,text,NO,null
+tour_packages,package_type,text,text,YES,'Paket Hemat'::text
+tour_packages,duration,text,text,YES,null
+tour_packages,price_per_person,numeric,numeric,NO,null
+tour_packages,included_items,ARRAY,_text,YES,null
+tour_packages,image_url,text,text,YES,null
+tour_packages,created_at,timestamp with time zone,timestamptz,YES,now()
+tour_packages,tier_badge,text,text,YES,'Paket Hemat'::text
+tour_packages,highlights,ARRAY,_text,YES,'{}'::text[]
+tour_packages,description,text,text,YES,''::text
+tour_packages,duration_label,text,text,YES,'2 Hari 1 Malam'::text
+tour_packages,excluded_items,ARRAY,_text,NO,'{}'::text[]
+tour_packages,schedule,ARRAY,_text,NO,'{}'::text[]

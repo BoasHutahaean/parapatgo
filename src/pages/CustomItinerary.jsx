@@ -104,7 +104,7 @@ function getActivityChoice(activity, catalogs) {
     return {
       name: item.name,
       detail: item.area || 'Parapat',
-      price: Number(item.price_per_night || 0),
+      price: Number(item.price_per_night ?? item.price_min ?? 0),
       image: getProductImage(item, 'hotel'),
     }
   }
@@ -120,7 +120,7 @@ function getActivityChoice(activity, catalogs) {
     return {
       name: item.name,
       detail: item.boat_type || 'Kapal',
-      price: Number(item.price_per_trip || 0),
+      price: Number(item.price_per_trip ?? item.price ?? 0),
       image: getProductImage(item, 'boat'),
     }
   }
@@ -269,15 +269,15 @@ export default function CustomItinerary() {
       hotel: hotels.map((item) => ({
         id: String(item.id),
         name: item.name,
-        detail: `${item.area || 'Parapat'} · ${formatRupiah(item.price_per_night)}/malam`,
-        price: Number(item.price_per_night || 0),
+        detail: `${item.area || 'Parapat'} · ${formatRupiah(item.price_per_night ?? item.price_min)}/malam`,
+        price: Number(item.price_per_night ?? item.price_min ?? 0),
         image: getProductImage(item, 'hotel'),
       })),
       boat: boats.map((item) => ({
         id: String(item.id),
         name: item.name,
-        detail: `${item.boat_type || 'Kapal'} · ${formatRupiah(item.price_per_trip)}/trip`,
-        price: Number(item.price_per_trip || 0),
+        detail: `${item.boat_type || 'Kapal'} · ${formatRupiah(item.price_per_trip ?? item.price)}/trip`,
+        price: Number(item.price_per_trip ?? item.price ?? 0),
         image: getProductImage(item, 'boat'),
       })),
       culinary: culinaries.map((item) => ({

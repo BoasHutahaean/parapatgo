@@ -93,6 +93,23 @@ const splitCommaList = (val) =>
     .map((item) => item.trim())
     .filter(Boolean)
 
+const RECORD_FIELD_ALIASES = {
+  hotels: {
+    area_tag: 'area',
+    location_label: 'address',
+    price_per_night: 'price_min',
+  },
+  destinations: {
+    opening_hours: 'hours',
+  },
+  boats: {
+    price_per_trip: 'price',
+    duration_label: 'hours',
+  },
+}
+
+const recordImage = (record) => record?.image_url || record?.image || ''
+
 function formFromRecord(type, record) {
   const form = { ...INITIAL_FORMS[type] }
   const listFields = new Set([
@@ -106,8 +123,9 @@ function formFromRecord(type, record) {
 
   for (const field of Object.keys(form)) {
     let value = record[field]
-    if (type === 'hotels' && field === 'area_tag') {
-      value = record.area_tag || record.area
+    if (value === undefined || value === null) {
+      const alias = RECORD_FIELD_ALIASES[type]?.[field]
+      if (alias) value = record[alias]
     }
 
     if (listFields.has(field)) {
@@ -320,11 +338,11 @@ export default function Admin() {
       return {
         name: currentForm.name.trim(),
         area: areaValue,
-        location_label: currentForm.location_label.trim(),
-        price_per_night: Number(currentForm.price_per_night || 0),
+        address: currentForm.location_label.trim(),
+        price_min: Number(currentForm.price_per_night || 0),
         rating: Number(currentForm.rating || 4.5),
         facilities: splitCommaList(currentForm.facilities),
-        image_url: imageUrl,
+        image: imageUrl,
       }
     }
 
@@ -334,11 +352,11 @@ export default function Admin() {
         category: currentForm.category.trim(),
         area_label: currentForm.area_label.trim(),
         address: currentForm.address.trim(),
-        opening_hours: currentForm.opening_hours.trim(),
+        hours: currentForm.opening_hours.trim(),
         contact: currentForm.contact.trim(),
         facilities: splitCommaList(currentForm.facilities),
         ticket_price: Number(currentForm.ticket_price || 0),
-        image_url: imageUrl,
+        image: imageUrl,
         description: currentForm.description.trim(),
       }
     }
@@ -364,11 +382,11 @@ export default function Admin() {
         name: currentForm.name.trim(),
         boat_type: currentForm.boat_type.trim(),
         departure_port: currentForm.departure_port.trim(),
-        capacity: Math.max(1, Number(currentForm.capacity || 1)),
-        price_per_trip: Number(currentForm.price_per_trip || 0),
-        duration_label: currentForm.duration_label.trim(),
+        capacity: String(Math.max(1, Number(currentForm.capacity || 1))),
+        price: Number(currentForm.price_per_trip || 0),
+        hours: currentForm.duration_label.trim(),
         facilities: splitCommaList(currentForm.facilities),
-        image_url: imageUrl,
+        image: imageUrl,
         description: currentForm.description.trim(),
       }
     }
@@ -413,7 +431,7 @@ export default function Admin() {
         activeTab,
         forms[activeTab],
         uploadedImageUrl,
-        currentRecord?.image_url
+        recordImage(currentRecord)
       )
       if (editingRecordId === null) {
         await api.catalog.create(activeTab, payload)
@@ -541,7 +559,9 @@ export default function Admin() {
 
   function getRecordSubtitle(item) {
     if (activeTab === 'hotels') {
-      return `${item.area_tag || item.area || '-'} · ${item.location_label || '-'} · ${formatRupiah(item.price_per_night)}/malam`
+      return `${item.area || item.area_tag || '-'} · ${item.address || item.location_label || '-'} · ${formatRupiah(
+        item.price_min ?? item.price_per_night
+      )}/malam`
     }
     if (activeTab === 'destinations') {
       return `${item.category || '-'} · ${item.area_label || '-'} · Tiket ${
@@ -556,7 +576,7 @@ export default function Admin() {
     if (activeTab === 'boats') {
       return `${item.boat_type || '-'} · ${item.departure_port || '-'} · Kap. ${
         item.capacity || 0
-      } org · ${formatRupiah(item.price_per_trip)}/trip`
+      } org · ${formatRupiah(item.price ?? item.price_per_trip)}/trip`
     }
     return `${item.tier_badge || item.package_type || '-'} · ${item.duration_label || '-'} · ${formatRupiah(
       item.price_per_person
@@ -1139,10 +1159,10 @@ export default function Admin() {
                   />
                 </label>
 
-                {(imagePreview || editingRecord?.image_url) && (
+                {(imagePreview || recordImage(editingRecord)) && (
                   <div className="mt-3 relative rounded-xl overflow-hidden border border-gray-200">
                     <img
-                      src={imagePreview || editingRecord.image_url}
+                      src={imagePreview || recordImage(editingRecord)}
                       alt="Pratinjau gambar"
                       className="w-full h-44 object-cover"
                     />
@@ -1204,9 +1224,9 @@ export default function Admin() {
                       className="p-3 rounded-xl border border-gray-200 bg-warmGray/60 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        {item.image_url && (
+                        {recordImage(item) && (
                           <img
-                            src={item.image_url}
+                            src={recordImage(item)}
                             alt={getRecordTitle(item)}
                             className="w-12 h-12 rounded-lg object-cover shrink-0 border border-gray-200"
                           />

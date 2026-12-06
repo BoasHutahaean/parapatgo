@@ -378,7 +378,7 @@ export default function Home() {
                 <div className="flex items-center justify-between border-t border-gray-100 bg-warmGray/60 px-4 py-3">
                   <span className="text-[11px] text-gray-500">Mulai dari (estimasi)</span>
                   <span className="font-heading text-sm font-extrabold text-ulosRed">
-                    {formatRupiah(hotel.priceMin || hotel.price_per_night)} <span className="text-[10px] font-medium">/ malam</span>
+                    {formatRupiah(hotel.priceMin ?? hotel.price_per_night ?? hotel.price_min)} <span className="text-[10px] font-medium">/ malam</span>
                   </span>
                 </div>
               </div>

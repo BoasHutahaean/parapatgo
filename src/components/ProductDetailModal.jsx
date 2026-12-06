@@ -203,6 +203,7 @@ export default function ProductDetailModal({ item, kind, onClose, onOpenBooking 
                 {formatRupiah(
                   item.priceMin ??
                     item.price_per_night ??
+                  item.price_min ??
                     item.ticketPrice ??
                     item.ticket_price ??
                     item.price_per_trip ??

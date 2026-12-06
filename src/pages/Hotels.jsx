@@ -90,7 +90,7 @@ export default function Hotels() {
           address.toLowerCase().includes(searchTerm.toLowerCase())
 
         const matchesArea = selectedArea === 'all' || area.toLowerCase().includes(selectedArea.toLowerCase())
-        const price = Number(hotel.priceMin ?? hotel.price_per_night ?? 0)
+        const price = Number(hotel.priceMin ?? hotel.price_per_night ?? hotel.price_min ?? 0)
         const matchesPrice = price <= Number(maxPrice)
         const hotelFacilities = hotel.facilities || []
         const matchesFacilities = selectedFacilities.every((fac) =>
@@ -100,8 +100,8 @@ export default function Hotels() {
         return matchesSearch && matchesArea && matchesPrice && matchesFacilities
       })
       .sort((a, b) => {
-        const priceA = Number(a.priceMin ?? a.price_per_night ?? 0)
-        const priceB = Number(b.priceMin ?? b.price_per_night ?? 0)
+        const priceA = Number(a.priceMin ?? a.price_per_night ?? a.price_min ?? 0)
+        const priceB = Number(b.priceMin ?? b.price_per_night ?? b.price_min ?? 0)
         if (sortBy === 'price-asc') return priceA - priceB
         if (sortBy === 'price-desc') return priceB - priceA
         return a.id - b.id
@@ -279,7 +279,7 @@ export default function Hotels() {
                         Mulai dari (estimasi)
                       </span>
                       <span className="font-heading font-bold text-base text-ulosRed">
-                        {formatRupiah(hotel.priceMin ?? hotel.price_per_night)}
+                        {formatRupiah(hotel.priceMin ?? hotel.price_per_night ?? hotel.price_min)}
                         <span className="ml-1 text-[11px] font-normal text-gray-500">
                           /malam
                         </span>

@@ -14,7 +14,7 @@ There is no PHP API process or Vite API proxy in the Supabase setup.
 
 The existing Supabase project should retain its `profiles` table and the catalog tables `hotels`, `destinations`, `culinaries`, `boats`, and `tour_packages`.
 
-Run `supabase/workflows.sql` in the Supabase SQL Editor to add booking requests, saved itineraries, row-level security policies, and the `catalog-images` storage bucket. It also adds the package itinerary and exclusions fields, and inserts the five local tour packages only when a matching title is missing; it does not overwrite or delete existing catalog records. The package images continue to use the matching local assets in the app.
+Run `supabase/workflows.sql` in the Supabase SQL Editor to align catalog fields with the admin forms, add booking requests and saved itineraries, refresh the Supabase API schema cache, and configure row-level security and the `catalog-images` storage bucket. It inserts the five local tour packages only when a matching title is missing; it does not overwrite or delete existing catalog records.
 
 The app recognizes `admin@parapatgo.id` as the original admin account. To grant admin access to another existing Supabase Auth user, update that user's profile role in the SQL Editor:
 
