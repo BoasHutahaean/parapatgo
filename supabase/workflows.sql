@@ -75,6 +75,39 @@ ALTER TABLE public.boats
   ADD COLUMN IF NOT EXISTS departure_port text,
   ADD COLUMN IF NOT EXISTS facilities text[] NOT NULL DEFAULT '{}'::text[];
 
+DO $$
+DECLARE
+  v_catalog_table text;
+  v_sequence regclass;
+  v_max_id bigint;
+BEGIN
+  FOREACH v_catalog_table IN ARRAY ARRAY[
+    'hotels',
+    'destinations',
+    'culinaries',
+    'boats',
+    'tour_packages'
+  ]
+  LOOP
+    v_sequence := pg_get_serial_sequence(
+      format('public.%I', v_catalog_table),
+      'id'
+    )::regclass;
+
+    IF v_sequence IS NOT NULL THEN
+      EXECUTE format('SELECT max(id) FROM public.%I', v_catalog_table)
+        INTO v_max_id;
+
+      IF v_max_id IS NULL THEN
+        PERFORM setval(v_sequence, 1, false);
+      ELSE
+        PERFORM setval(v_sequence, v_max_id, true);
+      END IF;
+    END IF;
+  END LOOP;
+END
+$$;
+
 INSERT INTO public.tour_packages (
   title,
   package_type,

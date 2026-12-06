@@ -357,7 +357,7 @@ export default function Home() {
                 <div>
                   <div className="relative">
                     <CatalogImage
-                      src={hotel.image_url || hotel.image}
+                      src={getProductImage(hotel, 'hotel')}
                       alt={hotel.name}
                       className="h-48 w-full object-cover group-hover:scale-105 transition duration-300"
                     />
@@ -405,7 +405,7 @@ export default function Home() {
                 <div>
                   <div className="relative">
                     <CatalogImage
-                      src={destination.image_url || destination.image}
+                      src={getProductImage(destination, 'destination')}
                       alt={destination.name}
                       className="h-48 w-full object-cover group-hover:scale-105 transition duration-300"
                     />

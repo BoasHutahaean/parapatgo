@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { MapPin, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
-import { DESTINATIONS as FALLBACK_DESTINATIONS } from '../data/catalogData'
+import { getProductImage, DESTINATIONS as FALLBACK_DESTINATIONS } from '../data/catalogData'
 import ProductDetailModal from '../components/ProductDetailModal'
 
 const CATEGORIES = ['Semua', 'Danau', 'Alam', 'Sejarah', 'Budaya', 'Ekowisata']
@@ -138,7 +138,7 @@ export default function Destinations() {
                   <div>
                     <div className="relative h-48 w-full overflow-hidden">
                       <img
-                        src={dest.image_url || dest.image}
+                        src={getProductImage(dest, 'destination')}
                         alt={dest.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                       />

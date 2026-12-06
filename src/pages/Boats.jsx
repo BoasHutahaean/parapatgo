@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Anchor, CalendarDays, Clock3, LifeBuoy, MapPin, Users, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
-import { BOATS as FALLBACK_BOATS } from '../data/catalogData'
+import { getProductImage, BOATS as FALLBACK_BOATS } from '../data/catalogData'
 import ProductDetailModal from '../components/ProductDetailModal'
 
 function getToday() {
@@ -111,7 +111,7 @@ export default function Boats() {
               >
                 <div className="relative h-56 md:h-full min-h-56 overflow-hidden">
                   <img
-                    src={boat.image_url || boat.image}
+                    src={getProductImage(boat, 'boat')}
                     alt={boat.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                   />

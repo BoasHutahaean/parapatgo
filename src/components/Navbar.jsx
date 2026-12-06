@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LogOut, Menu, Shield, X } from 'lucide-react'
 import { api } from '../lib/api'
+import Logo from './Logo'
 
 const navItems = [
   { label: 'Beranda', to: '/' },
@@ -64,13 +65,7 @@ export default function Navbar() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         <Link to="/" className="flex items-center gap-2.5 shrink-0">
-          <img
-            src="/parapatgo-logo.png"
-            alt=""
-            width="44"
-            height="44"
-            className="h-10 w-10 rounded-full object-cover object-center"
-          />
+          <Logo className="h-10 w-10" alt="" />
           <span className="font-heading font-extrabold text-lg tracking-tight text-ulosRed">
             PARAPATGO!
           </span>

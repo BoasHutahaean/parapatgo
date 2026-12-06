@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
-import { HOTELS as FALLBACK_HOTELS } from '../data/catalogData'
+import { getProductImage, HOTELS as FALLBACK_HOTELS } from '../data/catalogData'
 import BookingRequestDialog from '../components/BookingRequestDialog'
 import ProductDetailModal from '../components/ProductDetailModal'
 
@@ -252,7 +252,7 @@ export default function Hotels() {
                   <div>
                     <div className="relative">
                       <img
-                        src={hotel.image_url || hotel.image}
+                        src={getProductImage(hotel, 'hotel')}
                         alt={hotel.name}
                         width="640"
                         height="400"

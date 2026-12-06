@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Mail, MapPin, Phone } from 'lucide-react'
+import Logo from './Logo'
 
 export default function Footer() {
   return (
@@ -9,13 +10,7 @@ export default function Footer() {
           {/* Kolom 1: Emblem / Logo, Tagline & Deskripsi */}
           <div className="lg:col-span-4 space-y-3.5">
             <Link to="/" className="inline-flex items-center gap-3 group">
-              <img
-                src="/parapatgo-logo.png"
-                alt=""
-                width="48"
-                height="48"
-                className="h-12 w-12 rounded-full object-cover object-center shrink-0"
-              />
+              <Logo className="h-12 w-12 shrink-0" alt="" />
               <div>
                 <div className="font-heading font-extrabold text-sm tracking-wide text-white uppercase">
                   PARAPATGO!
