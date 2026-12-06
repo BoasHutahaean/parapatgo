@@ -200,6 +200,7 @@ $$;
 DO $$
 DECLARE
   v_catalog_table text;
+  v_sequence_name text;
 BEGIN
   FOREACH v_catalog_table IN ARRAY ARRAY[
     'hotels',
@@ -210,6 +211,25 @@ BEGIN
   ]
   LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', v_catalog_table);
+    EXECUTE format(
+      'GRANT SELECT ON TABLE public.%I TO anon, authenticated',
+      v_catalog_table
+    );
+    EXECUTE format(
+      'GRANT INSERT, UPDATE, DELETE ON TABLE public.%I TO authenticated',
+      v_catalog_table
+    );
+
+    v_sequence_name := pg_get_serial_sequence(
+      format('public.%I', v_catalog_table),
+      'id'
+    );
+    IF v_sequence_name IS NOT NULL THEN
+      EXECUTE format(
+        'GRANT USAGE, SELECT ON SEQUENCE %s TO authenticated',
+        v_sequence_name
+      );
+    END IF;
 
     IF NOT EXISTS (
       SELECT 1 FROM pg_policies

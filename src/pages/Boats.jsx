@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Anchor, CalendarDays, Clock3, LifeBuoy, MapPin, Users, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+import { BOATS as FALLBACK_BOATS } from '../data/catalogData'
+import ProductDetailModal from '../components/ProductDetailModal'
 
 function getToday() {
   const date = new Date()
@@ -12,10 +14,10 @@ function getToday() {
 
 const formatRupiah = (amount) => {
   if (amount === null || amount === undefined || String(amount).trim() === '') {
-    return 'Belum dicantumkan'
+    return 'Hubungi operator'
   }
   const value = Number(amount)
-  if (!Number.isFinite(value)) return 'Belum dicantumkan'
+  if (!Number.isFinite(value)) return 'Hubungi operator'
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
@@ -25,38 +27,28 @@ const formatRupiah = (amount) => {
 
 export default function Boats() {
   const navigate = useNavigate()
-  const [boats, setBoats] = useState([])
+  const [boats, setBoats] = useState(FALLBACK_BOATS)
   const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
   const [bookingBoat, setBookingBoat] = useState(null)
+  const [detailBoat, setDetailBoat] = useState(null)
   const [bookingDate, setBookingDate] = useState(getToday)
   const [bookingPassengers, setBookingPassengers] = useState('2')
 
   useEffect(() => {
     async function fetchBoats() {
       try {
-        setBoats(await api.catalog.list('boats'))
+        const result = await api.catalog.list('boats')
+        if (result && result.length > 0) {
+          setBoats(result)
+        }
       } catch (error) {
-        setLoadError(
-          error instanceof Error
-            ? `Daftar kapal gagal dimuat: ${error.message}`
-            : 'Daftar kapal gagal dimuat. Silakan coba lagi.'
-        )
+        console.warn('Menggunakan data kapal lokal:', error)
       } finally {
         setLoading(false)
       }
     }
     fetchBoats()
   }, [])
-
-  useEffect(() => {
-    if (!bookingBoat) return undefined
-    function handleEscape(event) {
-      if (event.key === 'Escape') setBookingBoat(null)
-    }
-    window.addEventListener('keydown', handleEscape)
-    return () => window.removeEventListener('keydown', handleEscape)
-  }, [bookingBoat])
 
   function openBooking(boat) {
     const capacity = Number(boat.capacity) || 1
@@ -92,7 +84,7 @@ export default function Boats() {
             Kapal Wisata & Charter Danau Toba
           </h1>
           <p className="text-sm text-teal-100 mt-1">
-            Pilih kapal dari data yang tersedia, lalu lanjutkan rencana perjalanan untuk konfirmasi.
+            Klik kartu kapal untuk rincian rute, fasilitas, operator & pemesanan.
           </p>
         </div>
       </div>
@@ -105,92 +97,81 @@ export default function Boats() {
           </span>
         </div>
 
-        {loading ? (
-          <p className="text-sm text-gray-500">Memuat daftar kapal...</p>
-        ) : loadError ? (
-          <div className="bg-white rounded-xl border border-red-200 p-6 text-sm text-red-700" role="alert">
-            {loadError}
-          </div>
-        ) : boats.length === 0 ? (
+        {boats.length === 0 ? (
           <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
-            Belum ada kapal. Data akan tampil setelah ditambahkan oleh admin.
+            Belum ada kapal untuk ditampilkan.
           </div>
         ) : (
           <div className="space-y-5">
             {boats.map((boat) => (
               <article
                 key={boat.id}
-                className="bg-white border border-gray-200 rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-[17rem_minmax(0,1fr)_13rem]"
+                onClick={() => setDetailBoat(boat)}
+                className="cursor-pointer bg-white border border-gray-200 rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-[17rem_minmax(0,1fr)_13rem] hover:shadow-md transition group"
               >
-                {boat.image_url ? (
+                <div className="relative h-56 md:h-full min-h-56 overflow-hidden">
                   <img
-                    src={boat.image_url}
-                    alt={boat.name || ''}
-                    width="640"
-                    height="480"
-                    className="w-full h-56 md:h-full min-h-56 object-cover"
+                    src={boat.image_url || boat.image}
+                    alt={boat.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                   />
-                ) : (
-                  <div className="w-full h-56 md:h-full min-h-56 bg-gray-100" aria-hidden="true" />
-                )}
+                </div>
+
                 <div className="p-5">
                   <p className="text-xs font-semibold text-lakeBlue">
-                    {boat.boat_type || 'Kapal wisata'}
+                    {boat.route || boat.boat_type || 'Kapal Wisata Danau'}
                   </p>
-                  <h2 className="mt-1 text-xl font-bold text-charcoalToba">
+                  <h2 className="mt-1 text-xl font-bold text-charcoalToba group-hover:text-ulosRed transition">
                     {boat.name}
                   </h2>
-                  {(boat.departure_port || boat.duration_label || boat.capacity) && (
-                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
-                      {boat.departure_port && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <MapPin aria-hidden="true" className="h-4 w-4 text-lakeBlue" />
-                          {boat.departure_port}
-                        </span>
-                      )}
-                      {boat.duration_label && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <Clock3 aria-hidden="true" className="h-4 w-4 text-lakeBlue" />
-                          {boat.duration_label}
-                        </span>
-                      )}
-                      {boat.capacity && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <Users aria-hidden="true" className="h-4 w-4 text-ulosRed" />
-                          Maksimal {boat.capacity} orang
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  {boat.description && (
-                    <p className="mt-3 text-sm leading-6 text-gray-600">{boat.description}</p>
-                  )}
-                  {Array.isArray(boat.facilities) && boat.facilities.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {boat.facilities.map((facility) => (
-                        <span key={facility} className="rounded bg-warmGray px-2.5 py-1 text-xs text-gray-700">
-                          {facility}
-                        </span>
-                      ))}
-                    </div>
+
+                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
+                    {(boat.departure_port || boat.operator) && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin aria-hidden="true" className="h-4 w-4 text-lakeBlue" />
+                        {boat.departure_port || boat.operator}
+                      </span>
+                    )}
+                    {(boat.hours || boat.duration_label) && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock3 aria-hidden="true" className="h-4 w-4 text-lakeBlue" />
+                        {boat.hours || boat.duration_label}
+                      </span>
+                    )}
+                    {boat.capacity && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users aria-hidden="true" className="h-4 w-4 text-ulosRed" />
+                        {boat.capacity}
+                      </span>
+                    )}
+                  </div>
+
+                  {(boat.desc || boat.description) && (
+                    <p className="mt-3 text-sm leading-6 text-gray-600 line-clamp-2">
+                      {boat.desc || boat.description}
+                    </p>
                   )}
                 </div>
+
                 <div className="border-t md:border-t-0 md:border-l border-gray-200 bg-warmGray/70 p-5 flex flex-col justify-center">
                   <div className="text-sm text-gray-600">
                     <span className="inline-flex items-center gap-1.5">
                       <Anchor aria-hidden="true" className="h-4 w-4 text-tobaTeal" />
-                      Estimasi / trip
+                      Estimasi tarif
                     </span>
                   </div>
                   <p className="mt-1 font-heading text-lg font-extrabold text-ulosRed">
-                    {formatRupiah(boat.price_per_trip)}
+                    {formatRupiah(boat.price ?? boat.price_per_trip)}
                   </p>
                   <button
                     type="button"
-                    onClick={() => openBooking(boat)}
-                    className="mt-4 min-h-11 cursor-pointer rounded-lg bg-ulosRed px-4 py-2.5 text-sm font-semibold text-white hover:bg-deepMaroon active:bg-deepMaroon"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setDetailBoat(boat)
+                    }}
+                    className="mt-4 min-h-10 cursor-pointer rounded-lg bg-ulosRed px-4 py-2.5 text-xs font-semibold text-white hover:bg-deepMaroon transition"
                   >
-                    Pesan Kapal
+                    Lihat Rincian &amp; Pesan
                   </button>
                 </div>
               </article>
@@ -199,8 +180,26 @@ export default function Boats() {
         )}
       </div>
 
+      {/* Detail Modal */}
+      {detailBoat && (
+        <ProductDetailModal
+          item={detailBoat}
+          kind="boat"
+          onClose={() => setDetailBoat(null)}
+          onOpenBooking={(boatToBook) => {
+            openBooking(boatToBook)
+          }}
+        />
+      )}
+
+      {/* Booking Form Modal */}
       {bookingBoat && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setBookingBoat(null)
+          }}
+        >
           <section
             role="dialog"
             aria-modal="true"
@@ -213,14 +212,14 @@ export default function Boats() {
                   {bookingBoat.name}
                 </h2>
                 <p className="mt-1 text-sm text-gray-600">
-                  {bookingBoat.departure_port || bookingBoat.boat_type || 'Kapal wisata'}
+                  {bookingBoat.departure_port || bookingBoat.route || 'Kapal wisata'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setBookingBoat(null)}
                 aria-label="Tutup form pemesanan kapal"
-                className="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-md text-gray-600 hover:bg-gray-100 active:bg-gray-200"
+                className="grid min-h-10 min-w-10 cursor-pointer place-items-center rounded-md text-gray-600 hover:bg-gray-100"
               >
                 <X aria-hidden="true" className="h-5 w-5" />
               </button>
@@ -262,7 +261,7 @@ export default function Boats() {
               <div className="rounded-lg bg-warmGray p-4">
                 <p className="text-xs font-semibold text-gray-600">Estimasi per trip</p>
                 <p className="mt-1 font-heading text-lg font-extrabold text-ulosRed">
-                  {formatRupiah(bookingBoat.price_per_trip)}
+                  {formatRupiah(bookingBoat.price ?? bookingBoat.price_per_trip)}
                 </p>
               </div>
               <button

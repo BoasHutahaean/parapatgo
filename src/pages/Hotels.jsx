@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
+import { HOTELS as FALLBACK_HOTELS } from '../data/catalogData'
 import BookingRequestDialog from '../components/BookingRequestDialog'
+import ProductDetailModal from '../components/ProductDetailModal'
 
 const FACILITY_OPTIONS = ['Kolam renang', 'Restoran', 'Wi-Fi', 'Parkir', 'Lake view']
 
@@ -22,10 +24,11 @@ const formatSearchDate = (value) => {
 
 export default function Hotels() {
   const [searchParams] = useSearchParams()
-  const [hotels, setHotels] = useState([])
+  const [hotels, setHotels] = useState(FALLBACK_HOTELS)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [bookingHotel, setBookingHotel] = useState(null)
+  const [detailHotel, setDetailHotel] = useState(null)
 
   const initialQuery = searchParams.get('q') || ''
   const checkIn = formatSearchDate(searchParams.get('checkin'))
@@ -47,9 +50,12 @@ export default function Hotels() {
     async function fetchHotels() {
       setLoading(true)
       try {
-        setHotels(await api.catalog.list('hotels'))
+        const result = await api.catalog.list('hotels')
+        if (result && result.length > 0) {
+          setHotels(result)
+        }
       } catch (error) {
-        setLoadError(error.message)
+        console.warn('Menggunakan data hotel lokal:', error)
       } finally {
         setLoading(false)
       }
@@ -74,23 +80,30 @@ export default function Hotels() {
   const filteredHotels = useMemo(() => {
     return hotels
       .filter((hotel) => {
-        const matchesSearch =
-          hotel.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          hotel.area.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (hotel.address || '').toLowerCase().includes(searchTerm.toLowerCase())
+        const name = hotel.name || ''
+        const area = hotel.area || hotel.area_tag || ''
+        const address = hotel.address || hotel.location_label || ''
 
-        const matchesArea = selectedArea === 'all' || hotel.area === selectedArea
-        const matchesPrice = Number(hotel.price_per_night) <= Number(maxPrice)
+        const matchesSearch =
+          name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          area.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          address.toLowerCase().includes(searchTerm.toLowerCase())
+
+        const matchesArea = selectedArea === 'all' || area.toLowerCase().includes(selectedArea.toLowerCase())
+        const price = Number(hotel.priceMin ?? hotel.price_per_night ?? 0)
+        const matchesPrice = price <= Number(maxPrice)
         const hotelFacilities = hotel.facilities || []
         const matchesFacilities = selectedFacilities.every((fac) =>
-          hotelFacilities.includes(fac)
+          hotelFacilities.some((hf) => hf.toLowerCase().includes(fac.toLowerCase()))
         )
 
         return matchesSearch && matchesArea && matchesPrice && matchesFacilities
       })
       .sort((a, b) => {
-        if (sortBy === 'price-asc') return Number(a.price_per_night) - Number(b.price_per_night)
-        if (sortBy === 'price-desc') return Number(b.price_per_night) - Number(a.price_per_night)
+        const priceA = Number(a.priceMin ?? a.price_per_night ?? 0)
+        const priceB = Number(b.priceMin ?? b.price_per_night ?? 0)
+        if (sortBy === 'price-asc') return priceA - priceB
+        if (sortBy === 'price-desc') return priceB - priceA
         return a.id - b.id
       })
   }, [hotels, searchTerm, selectedArea, maxPrice, selectedFacilities, sortBy])
@@ -107,7 +120,7 @@ export default function Hotels() {
             Hotel di Parapat & Danau Toba
           </h1>
           <p className="text-sm text-gray-300 mt-1">
-            Properti pilihan dengan harga referensi transparan. Ketersediaan dikonfirmasi langsung oleh mitra.
+            Properti pilihan dengan harga referensi transparan. Klik kartu hotel untuk deskripsi lengkap & tipe kamar.
           </p>
         </div>
       </div>
@@ -221,71 +234,66 @@ export default function Hotels() {
           </div>
 
           <div className="bg-creamToba border border-goldToba/50 rounded-lg px-4 py-2.5 text-xs text-deepMaroon mb-5">
-            Harga bersifat <strong>indikatif (referensi)</strong>, bukan tarif pasti atau ketersediaan langsung. Harga final dikonfirmasi oleh mitra.
+            Harga bersifat <strong>indikatif (referensi)</strong>, bukan tarif pasti atau ketersediaan langsung. Klik kartu untuk rincian & ketersediaan.
           </div>
 
-          {loading ? (
-            <p className="text-sm text-gray-500">Memuat daftar hotel...</p>
-          ) : loadError ? (
-            <div className="bg-white rounded-xl border border-red-200 p-6 text-sm text-red-700" role="alert">
-              Gagal memuat hotel: {loadError}
-            </div>
-          ) : filteredHotels.length === 0 ? (
+          {filteredHotels.length === 0 ? (
             <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
               Tidak ada hotel yang sesuai dengan filter saat ini.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {filteredHotels.map((hotel) => (
+              {filteredHotels.map((hotel, index) => (
                 <div
                   key={hotel.id}
-                  className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm flex flex-col"
+                  onClick={() => setDetailHotel(hotel)}
+                  className="cursor-pointer bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between group"
                 >
-                  <img
-                    src={hotel.image_url}
-                    alt={hotel.name}
-                    className="w-full h-44 object-cover"
-                  />
-                  <div className="p-4 flex-1 flex flex-col justify-between">
-                    <div>
-                      <span className="text-[11px] font-semibold text-tobaTeal">
-                        {hotel.area}
+                  <div>
+                    <div className="relative">
+                      <img
+                        src={hotel.image_url || hotel.image}
+                        alt={hotel.name}
+                        width="640"
+                        height="400"
+                        loading={index === 0 ? 'eager' : 'lazy'}
+                        className="w-full h-44 object-cover group-hover:scale-105 transition duration-300"
+                      />
+                      <span className="absolute left-3 top-3 rounded-full bg-charcoalToba/90 px-2.5 py-1 text-[10px] font-semibold text-white">
+                        {hotel.area || hotel.area_tag || 'Parapat'}
                       </span>
-                      <h3 className="font-bold text-base text-charcoalToba mt-0.5">
+                    </div>
+                    <div className="p-4">
+                      <h3 className="font-bold text-base text-charcoalToba group-hover:text-ulosRed transition">
                         {hotel.name}
                       </h3>
                       <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                        {hotel.description}
+                        {hotel.address || hotel.location_label || hotel.area}
                       </p>
-                      <div className="flex flex-wrap gap-1 mt-3">
-                        {(hotel.facilities || []).map((fac) => (
-                          <span
-                            key={fac}
-                            className="text-[10px] px-2 py-0.5 rounded bg-warmGray text-gray-600"
-                          >
-                            {fac}
-                          </span>
-                        ))}
-                      </div>
                     </div>
+                  </div>
 
-                    <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
-                      <div>
-                        <span className="text-[11px] text-gray-400 block">Mulai dari</span>
-                        <span className="font-heading font-bold text-sm text-ulosRed">
-                          {formatRupiah(hotel.price_per_night)}
+                  <div className="p-4 border-t border-gray-100 bg-warmGray/40">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-gray-600">
+                        Mulai dari (estimasi)
+                      </span>
+                      <span className="font-heading font-bold text-base text-ulosRed">
+                        {formatRupiah(hotel.priceMin ?? hotel.price_per_night)}
+                        <span className="ml-1 text-[11px] font-normal text-gray-500">
+                          /malam
                         </span>
-                      </div>
-                      <span className="text-[11px] font-semibold text-lakeBlue bg-lakeBlue/10 px-2.5 py-1 rounded-lg">
-                        / malam
                       </span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setBookingHotel(hotel)}
-                      className="mt-4 w-full rounded-lg bg-ulosRed px-3 py-2.5 text-xs font-semibold text-white hover:bg-deepMaroon"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setDetailHotel(hotel)
+                      }}
+                      className="mt-3 w-full rounded-lg bg-ulosRed px-3 py-2 text-xs font-bold text-white transition hover:bg-deepMaroon"
                     >
-                      Lihat detail &amp; minta kamar
+                      Lihat Deskripsi & Tipe Kamar
                     </button>
                   </div>
                 </div>
@@ -293,14 +301,28 @@ export default function Hotels() {
             </div>
           )}
         </div>
-        {bookingHotel && (
-          <BookingRequestDialog
-            item={bookingHotel}
-            kind="hotel"
-            onClose={() => setBookingHotel(null)}
-          />
-        )}
       </div>
+
+      {/* Product Detail Modal */}
+      {detailHotel && (
+        <ProductDetailModal
+          item={detailHotel}
+          kind="hotel"
+          onClose={() => setDetailHotel(null)}
+          onOpenBooking={(hotelToBook) => {
+            setBookingHotel(hotelToBook)
+          }}
+        />
+      )}
+
+      {/* Booking Dialog */}
+      {bookingHotel && (
+        <BookingRequestDialog
+          item={bookingHotel}
+          kind="hotel"
+          onClose={() => setBookingHotel(null)}
+        />
+      )}
     </div>
   )
 }

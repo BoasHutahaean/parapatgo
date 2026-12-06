@@ -2,48 +2,42 @@ import { useEffect, useMemo, useState } from 'react'
 import { MapPin, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+import { DESTINATIONS as FALLBACK_DESTINATIONS } from '../data/catalogData'
+import ProductDetailModal from '../components/ProductDetailModal'
 
 const CATEGORIES = ['Semua', 'Danau', 'Alam', 'Sejarah', 'Budaya', 'Ekowisata']
-const CATEGORY_TERMS = {
-  Danau: ['danau', 'pantai'],
-  Alam: ['alam'],
-  Sejarah: ['sejarah', 'histor'],
-  Budaya: ['budaya', 'adat'],
-  Ekowisata: ['ekowisata', 'eco wisata', 'eco-wisata'],
-}
 
 const formatRupiah = (amount) => {
   if (amount === null || amount === undefined || String(amount).trim() === '') {
-    return 'Belum dicantumkan'
+    return 'Hubungi pengelola'
   }
   const value = Number(amount)
-  if (!Number.isFinite(value)) return 'Belum dicantumkan'
+  if (!Number.isFinite(value)) return 'Hubungi pengelola'
   if (value === 0) return 'Gratis'
   return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        maximumFractionDigits: 0,
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
   }).format(value)
 }
 
 export default function Destinations() {
   const navigate = useNavigate()
-  const [destinations, setDestinations] = useState([])
+  const [destinations, setDestinations] = useState(FALLBACK_DESTINATIONS)
   const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [activeCategory, setActiveCategory] = useState('Semua')
+  const [detailDestination, setDetailDestination] = useState(null)
 
   useEffect(() => {
     async function fetchDestinations() {
       try {
-        setDestinations(await api.catalog.list('destinations'))
+        const result = await api.catalog.list('destinations')
+        if (result && result.length > 0) {
+          setDestinations(result)
+        }
       } catch (error) {
-        setLoadError(
-          error instanceof Error
-            ? `Destinasi gagal dimuat: ${error.message}`
-            : 'Destinasi gagal dimuat. Silakan coba lagi.'
-        )
+        console.warn('Menggunakan data destinasi lokal:', error)
       } finally {
         setLoading(false)
       }
@@ -56,9 +50,10 @@ export default function Destinations() {
       const categoryText = String(dest.category || '').toLowerCase()
       const matchesCat =
         activeCategory === 'Semua' ||
-        (CATEGORY_TERMS[activeCategory] || []).some((term) => categoryText.includes(term))
+        categoryText.includes(activeCategory.toLowerCase())
+
       const query = searchTerm.trim().toLowerCase()
-      const searchableText = [dest.name, dest.category, dest.area_label, dest.description]
+      const searchableText = [dest.name, dest.category, dest.area_label, dest.address, dest.desc, dest.description]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
@@ -79,7 +74,7 @@ export default function Destinations() {
             Destinasi di Sekitar Parapat
           </h1>
           <p className="text-sm text-teal-100 mt-1">
-            Jelajahi panorama Danau Toba, ekowisata, dan situs budaya Batak di sekitar Parapat.
+            Klik kartu destinasi untuk deskripsi lengkap, tiket, jam buka & aktivitas.
           </p>
         </div>
       </div>
@@ -105,134 +100,96 @@ export default function Destinations() {
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-charcoalToba">Kategori</span>
             <div className="flex flex-wrap gap-2">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setActiveCategory(cat)}
-                aria-pressed={activeCategory === cat}
-                className={`min-h-11 cursor-pointer rounded-full border-2 px-3.5 text-xs ${
-                  activeCategory === cat
-                    ? 'border-deepMaroon bg-ulosRed font-bold text-white'
-                    : 'border-transparent bg-gray-100 font-semibold text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActiveCategory(cat)}
+                  aria-pressed={activeCategory === cat}
+                  className={`min-h-10 cursor-pointer rounded-full border px-3.5 text-xs font-bold transition ${
+                    activeCategory === cat
+                      ? 'border-ulosRed bg-ulosRed text-white'
+                      : 'border-transparent bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
             </div>
           </div>
         </div>
 
-        {loading ? (
-          <p className="text-sm text-gray-500">Memuat destinasi wisata...</p>
-        ) : loadError ? (
-          <div className="bg-white rounded-xl border border-red-200 p-6 text-sm text-red-700" role="alert">
-            {loadError}
-          </div>
-        ) : destinations.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-600">
-            Belum ada destinasi. Data akan tampil setelah ditambahkan oleh admin.
-          </div>
-        ) : filteredDestinations.length === 0 ? (
+        {filteredDestinations.length === 0 ? (
           <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
             Destinasi tidak ditemukan.
           </div>
         ) : (
           <>
             <p className="mb-4 text-xs text-gray-600" aria-live="polite">
-              Menampilkan {filteredDestinations.length} dari {destinations.length} destinasi
+              Menampilkan {filteredDestinations.length} destinasi wisata
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {filteredDestinations.map((dest) => (
-              <div
-                key={dest.id}
-                className="bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col justify-between"
-              >
-                <div>
-                  {dest.image_url ? (
-                    <img
-                      src={dest.image_url}
-                      alt={dest.name || ''}
-                      width="640"
-                      height="480"
-                      className="w-full aspect-[4/3] object-cover"
-                    />
-                  ) : (
-                    <div className="w-full aspect-[4/3] bg-gray-100" aria-hidden="true" />
-                  )}
-                  <div className="p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-lakeBlue">
+              {filteredDestinations.map((dest) => (
+                <div
+                  key={dest.id}
+                  onClick={() => setDetailDestination(dest)}
+                  className="cursor-pointer bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between group"
+                >
+                  <div>
+                    <div className="relative h-48 w-full overflow-hidden">
+                      <img
+                        src={dest.image_url || dest.image}
+                        alt={dest.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                      />
+                      <span className="absolute left-3 top-3 rounded-full bg-tobaTeal px-2.5 py-1 text-[10px] font-semibold text-white">
                         {dest.category}
                       </span>
-                      {dest.needs_verification && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
-                          Perlu verifikasi
-                        </span>
-                      )}
                     </div>
-                    <h3 className="font-bold text-base text-charcoalToba mt-1">
-                      {dest.name}
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-1.5 line-clamp-3">
-                      {dest.description}
-                    </p>
-                    {(dest.address || dest.opening_hours || dest.contact) && (
-                      <div className="mt-3 space-y-1 text-[11px] text-gray-600">
-                        {dest.address && (
-                          <p className="flex items-start gap-1">
-                            <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
-                            {dest.address}
-                          </p>
-                        )}
-                        {dest.opening_hours && <p>Jam: {dest.opening_hours}</p>}
-                        {dest.contact && <p>Kontak: {dest.contact}</p>}
-                      </div>
-                    )}
-                    {Array.isArray(dest.facilities) && dest.facilities.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {dest.facilities.map((facility) => (
-                          <span key={facility} className="rounded bg-warmGray px-2 py-1 text-[10px] text-gray-600">
-                            {facility}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
 
-                <div className="border-t border-gray-100 px-4 py-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-gray-600">Tiket masuk</span>
-                    <span className="font-heading font-bold text-ulosRed">{formatRupiah(dest.ticket_price)}</span>
+                    <div className="p-4">
+                      <h3 className="font-bold text-base text-charcoalToba group-hover:text-ulosRed transition">
+                        {dest.name}
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-1.5 line-clamp-3">
+                        {dest.desc || dest.description}
+                      </p>
+                    </div>
                   </div>
-                  <div className="mt-3 flex gap-2">
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([dest.name, dest.address || dest.area_label].filter(Boolean).join(' '))}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex-1 rounded-lg border border-gray-200 px-2 py-2 text-center text-[11px] font-semibold text-charcoalToba hover:border-tobaTeal"
-                    >
-                      Lihat peta
-                    </a>
+
+                  <div className="border-t border-gray-100 p-4 bg-warmGray/40">
+                    <div className="flex items-center justify-between text-xs mb-2">
+                      <span className="text-gray-600">Tiket masuk</span>
+                      <span className="font-heading font-bold text-ulosRed">
+                        {dest.ticketText || formatRupiah(dest.ticketPrice ?? dest.ticket_price)}
+                      </span>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => navigate('/itinerary', {
-                        state: { itineraryItem: { type: 'destination', itemId: String(dest.id) } },
-                      })}
-                      className="flex-1 rounded-lg bg-ulosRed px-2 py-2 text-[11px] font-semibold text-white hover:bg-deepMaroon"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setDetailDestination(dest)
+                      }}
+                      className="w-full rounded-lg bg-ulosRed px-3 py-2 text-xs font-bold text-white transition hover:bg-deepMaroon"
                     >
-                      Tambah ke rencana
+                      Lihat Deskripsi Lengkap
                     </button>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
             </div>
           </>
         )}
       </div>
+
+      {/* Product Detail Modal */}
+      {detailDestination && (
+        <ProductDetailModal
+          item={detailDestination}
+          kind="destination"
+          onClose={() => setDetailDestination(null)}
+        />
+      )}
     </div>
   )
 }

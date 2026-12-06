@@ -2,6 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Bookmark, Plus, Trash2 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+import {
+  BOATS as FALLBACK_BOATS,
+  DESTINATIONS as FALLBACK_DESTINATIONS,
+  getProductImage,
+  HOTELS as FALLBACK_HOTELS,
+  RESTAURANTS as FALLBACK_CULINARIES,
+} from '../data/catalogData'
 
 const STORAGE_KEY = 'parapatgo-itinerary-drafts'
 const CULINARY_PRICE_PER_PERSON = 50000
@@ -94,13 +101,19 @@ function getActivityChoice(activity, catalogs) {
   if (!item) return null
 
   if (activity.type === 'hotel') {
-    return { name: item.name, detail: item.area || 'Parapat', price: Number(item.price_per_night || 0) }
+    return {
+      name: item.name,
+      detail: item.area || 'Parapat',
+      price: Number(item.price_per_night || 0),
+      image: getProductImage(item, 'hotel'),
+    }
   }
   if (activity.type === 'destination') {
     return {
       name: item.name,
       detail: item.category || 'Destinasi',
       price: Number(item.ticket_price || 0),
+      image: getProductImage(item, 'destination'),
     }
   }
   if (activity.type === 'boat') {
@@ -108,12 +121,14 @@ function getActivityChoice(activity, catalogs) {
       name: item.name,
       detail: item.boat_type || 'Kapal',
       price: Number(item.price_per_trip || 0),
+      image: getProductImage(item, 'boat'),
     }
   }
   return {
     name: item.name,
     detail: item.specialty || 'Kuliner lokal',
     price: CULINARY_PRICE_PER_PERSON,
+    image: getProductImage(item, 'culinary'),
   }
 }
 
@@ -138,10 +153,10 @@ export default function CustomItinerary() {
       ? initialBoatBooking.date
       : getToday()
   const initialBookingPassengers = Number(initialBoatBooking?.passengers)
-  const [hotels, setHotels] = useState([])
-  const [destinations, setDestinations] = useState([])
-  const [culinaries, setCulinaries] = useState([])
-  const [boats, setBoats] = useState([])
+  const [hotels, setHotels] = useState(FALLBACK_HOTELS)
+  const [destinations, setDestinations] = useState(FALLBACK_DESTINATIONS)
+  const [culinaries, setCulinaries] = useState(FALLBACK_CULINARIES)
+  const [boats, setBoats] = useState(FALLBACK_BOATS)
   const [loading, setLoading] = useState(true)
   const [catalogError, setCatalogError] = useState('')
   const [user, setUser] = useState(null)
@@ -222,10 +237,11 @@ export default function CustomItinerary() {
           }
         }
       } catch (error) {
+        console.warn('Menggunakan katalog lokal untuk itinerary:', error)
         setCatalogError(
           error instanceof Error
-            ? `Katalog itinerary gagal dimuat: ${error.message}`
-            : 'Katalog itinerary gagal dimuat. Silakan coba lagi.'
+            ? `Katalog online tidak tersedia; menampilkan data lokal. (${error.message})`
+            : 'Katalog online tidak tersedia; menampilkan data lokal.'
         )
       } finally {
         setLoading(false)
@@ -248,24 +264,28 @@ export default function CustomItinerary() {
         name: item.name,
         detail: `${item.category || 'Destinasi'} · Tiket ${formatRupiah(item.ticket_price)}`,
         price: Number(item.ticket_price || 0),
+        image: getProductImage(item, 'destination'),
       })),
       hotel: hotels.map((item) => ({
         id: String(item.id),
         name: item.name,
         detail: `${item.area || 'Parapat'} · ${formatRupiah(item.price_per_night)}/malam`,
         price: Number(item.price_per_night || 0),
+        image: getProductImage(item, 'hotel'),
       })),
       boat: boats.map((item) => ({
         id: String(item.id),
         name: item.name,
         detail: `${item.boat_type || 'Kapal'} · ${formatRupiah(item.price_per_trip)}/trip`,
         price: Number(item.price_per_trip || 0),
+        image: getProductImage(item, 'boat'),
       })),
       culinary: culinaries.map((item) => ({
         id: String(item.id),
         name: item.name,
         detail: item.specialty || item.price_range || 'Kuliner lokal',
         price: CULINARY_PRICE_PER_PERSON,
+        image: getProductImage(item, 'culinary'),
       })),
     }
 
@@ -482,15 +502,13 @@ export default function CustomItinerary() {
         <div className="itinerary-container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-sm text-gray-500">
           Memuat katalog itinerary...
         </div>
-      ) : catalogError ? (
-        <div
-          className="itinerary-container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-sm text-red-700"
-          role="alert"
-        >
-          {catalogError}
-        </div>
       ) : (
         <div className="itinerary-container itinerary-builder max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {catalogError && (
+            <p className="lg:col-span-12 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+              {catalogError}
+            </p>
+          )}
           <div className="itinerary-panels lg:col-span-8 space-y-6">
             <div
               className="itinerary-panel itinerary-trip-details bg-white p-5 rounded-xl border border-gray-200 grid grid-cols-1 md:grid-cols-3 gap-3"
@@ -674,13 +692,25 @@ export default function CustomItinerary() {
                             key={activity.id}
                             className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                           >
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-charcoalToba">
-                                {activity.time} · {typeLabel}: {choice?.name || 'Pilihan tidak tersedia'}
-                              </p>
-                              <p className="mt-0.5 text-xs text-gray-500">
-                                {choice?.detail || 'Item katalog sudah tidak tersedia'}
-                              </p>
+                            <div className="flex min-w-0 flex-1 items-center gap-3">
+                              {choice?.image && (
+                                <img
+                                  src={choice.image}
+                                  alt={choice.name}
+                                  width="64"
+                                  height="64"
+                                  loading="lazy"
+                                  className="h-14 w-14 shrink-0 rounded-md object-cover"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-charcoalToba">
+                                  {activity.time} · {typeLabel}: {choice?.name || 'Pilihan tidak tersedia'}
+                                </p>
+                                <p className="mt-0.5 text-xs text-gray-500">
+                                  {choice?.detail || 'Item katalog sudah tidak tersedia'}
+                                </p>
+                              </div>
                             </div>
                             <button
                               type="button"

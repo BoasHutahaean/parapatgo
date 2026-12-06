@@ -1,22 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Utensils } from 'lucide-react'
+import { MapPin, Search, Utensils } from 'lucide-react'
 import { api } from '../lib/api'
+import { getProductImage, RESTAURANTS as FALLBACK_CULINARIES } from '../data/catalogData'
 import BookingRequestDialog from '../components/BookingRequestDialog'
+import ProductDetailModal from '../components/ProductDetailModal'
 
 const FILTERS = ['Semua', 'Batak', 'Halal', 'Kopi', 'Seafood', 'Asia']
-const FILTER_TERMS = {
-  Batak: ['batak', 'toba', 'arsik', 'saksang', 'naniura', 'dali ni horbo', 'lapet', 'mi gomak', 'ombus-ombus'],
-  Kopi: ['kopi', 'coffee', 'cafe', 'café'],
-  Seafood: ['seafood', 'ikan', 'udang', 'cumi', 'kepiting', 'kerang'],
-  Asia: ['asia', 'indonesia', 'tionghoa', 'cina', 'chinese', 'jepang', 'japan', 'korea', 'thai', 'vietnam'],
-}
 
 const formatRupiah = (amount) => {
   if (amount === null || amount === undefined || String(amount).trim() === '') {
-    return 'Belum dicantumkan'
+    return 'Perlu konfirmasi'
   }
   const value = Number(amount)
-  if (!Number.isFinite(value)) return 'Belum dicantumkan'
+  if (!Number.isFinite(value)) return 'Perlu konfirmasi'
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
@@ -25,23 +21,22 @@ const formatRupiah = (amount) => {
 }
 
 export default function Culinaries() {
-  const [culinaries, setCulinaries] = useState([])
+  const [culinaries, setCulinaries] = useState(FALLBACK_CULINARIES)
   const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [activeFilter, setActiveFilter] = useState('Semua')
   const [bookingItem, setBookingItem] = useState(null)
+  const [detailItem, setDetailItem] = useState(null)
 
   useEffect(() => {
     async function fetchCulinaries() {
       try {
-        setCulinaries(await api.catalog.list('culinaries'))
+        const result = await api.catalog.list('culinaries')
+        if (result && result.length > 0) {
+          setCulinaries(result)
+        }
       } catch (error) {
-        setLoadError(
-          error instanceof Error
-            ? `Data kuliner gagal dimuat: ${error.message}`
-            : 'Data kuliner gagal dimuat. Silakan coba lagi.'
-        )
+        console.warn('Menggunakan data kuliner lokal:', error)
       } finally {
         setLoading(false)
       }
@@ -51,24 +46,21 @@ export default function Culinaries() {
 
   const filtered = useMemo(() => {
     return culinaries.filter((item) => {
-      const searchableText = [
-        item.name,
-        item.spot_name,
-        item.area_label,
-        item.description,
-        item.specialty,
-        item.location,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
+      const name = item.name || item.spot_name || ''
+      const tags = Array.isArray(item.tags) ? item.tags.join(' ') : ''
+      const catLabel = item.categoryLabel || item.specialty || ''
+      const address = item.address || item.location || ''
+
+      const searchableText = `${name} ${tags} ${catLabel} ${address}`.toLowerCase()
       const query = searchTerm.trim().toLowerCase()
       const matchesSearch = searchableText.includes(query)
+
       const matchesFilter =
         activeFilter === 'Semua' ||
         (activeFilter === 'Halal'
-          ? Boolean(item.is_halal)
-          : (FILTER_TERMS[activeFilter] || []).some((term) => searchableText.includes(term)))
+          ? item.is_halal || tags.toLowerCase().includes('halal')
+          : searchableText.includes(activeFilter.toLowerCase()))
+
       return matchesFilter && matchesSearch
     })
   }, [culinaries, activeFilter, searchTerm])
@@ -84,7 +76,7 @@ export default function Culinaries() {
             Direktori Kuliner & UMKM Parapat
           </h1>
           <p className="text-sm text-creamToba/90 mt-1">
-            Nikmati cita rasa khas Batak Toba, kopi lokal, dan sajian di sekitar Danau Toba.
+            Klik kartu untuk rincian tempat makan, jam operasional & reservasi meja.
           </p>
         </div>
       </div>
@@ -115,10 +107,10 @@ export default function Culinaries() {
                   type="button"
                   onClick={() => setActiveFilter(filter)}
                   aria-pressed={activeFilter === filter}
-                  className={`min-h-11 cursor-pointer rounded-full border-2 px-3.5 text-xs ${
+                  className={`min-h-10 cursor-pointer rounded-full border px-3.5 text-xs font-bold transition ${
                     activeFilter === filter
-                      ? 'border-deepMaroon bg-ulosRed font-bold text-white'
-                      : 'border-transparent bg-gray-100 font-semibold text-gray-700 hover:bg-gray-200'
+                      ? 'border-deepMaroon bg-ulosRed text-white'
+                      : 'border-transparent bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
                 >
                   {filter}
@@ -128,100 +120,83 @@ export default function Culinaries() {
           </div>
         </div>
 
-        {loading ? (
-          <p className="text-sm text-gray-500">Memuat kuliner lokal...</p>
-        ) : loadError ? (
-          <div className="bg-white rounded-xl border border-red-200 p-6 text-sm text-red-700" role="alert">
-            {loadError}
-          </div>
-        ) : culinaries.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-600">
-            Belum ada data kuliner. Data akan tampil setelah ditambahkan oleh admin.
-          </div>
-        ) : filtered.length === 0 ? (
+        {filtered.length === 0 ? (
           <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
             Data kuliner tidak ditemukan.
           </div>
         ) : (
           <>
             <p className="mb-4 text-xs text-gray-600" aria-live="polite">
-              Menampilkan {filtered.length} dari {culinaries.length} data kuliner
+              Menampilkan {filtered.length} tempat kuliner
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filtered.map((item) => (
-              <div
-                key={item.id}
-                className="bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col justify-between"
-              >
-                <div>
-                  {item.image_url ? (
-                    <img
-                      src={item.image_url}
-                      alt={item.spot_name || item.name || ''}
-                      width="640"
-                      height="480"
-                      className="w-full aspect-[4/3] object-cover"
-                    />
-                  ) : (
-                    <div className="w-full aspect-[4/3] bg-gray-100" aria-hidden="true" />
-                  )}
-                  <div className="p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-lakeBlue">
-                        {item.area_label || item.location || ''}
+              {filtered.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => setDetailItem(item)}
+                  className="cursor-pointer bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between group"
+                >
+                  <div>
+                    <div className="relative h-48 w-full overflow-hidden">
+                      <img
+                        src={getProductImage(item, 'culinary')}
+                        alt={item.name || item.spot_name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                      />
+                      <span className="absolute left-3 top-3 rounded-full bg-deepMaroon/90 px-2.5 py-1 text-[10px] font-semibold text-white">
+                        {item.categoryLabel || item.specialty || 'Kuliner'}
                       </span>
-                      {item.is_halal && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                          Halal
-                        </span>
-                      )}
                     </div>
-                    <h3 className="font-bold text-base text-charcoalToba mt-1">
-                      {item.spot_name || item.name}
-                    </h3>
-                    {item.spot_name && (
-                      <p className="text-xs text-gray-600 mt-1.5 flex items-center gap-1.5">
-                        <Utensils aria-hidden="true" className="w-3.5 h-3.5 text-ulosRed shrink-0" />
-                        <span>{item.name}</span>
-                      </p>
-                    )}
-                    {item.description && (
-                      <p className="text-xs text-gray-500 mt-2 line-clamp-3">{item.description}</p>
-                    )}
-                    {Array.isArray(item.menu_items) && item.menu_items.length > 0 && (
-                      <p className="mt-2 text-[11px] text-gray-600">
-                        Menu: {item.menu_items.join(', ')}
-                      </p>
-                    )}
-                    {(item.operating_hours || item.contact) && (
-                      <p className="mt-1 text-[11px] text-gray-500">
-                        {[item.operating_hours, item.contact].filter(Boolean).join(' · ')}
-                      </p>
-                    )}
-                  </div>
-                </div>
 
-                <div className="border-t border-gray-100 px-4 py-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-gray-600">Perkiraan harga / orang</span>
-                    <span className="font-heading font-bold text-ulosRed">
-                      {formatRupiah(item.price_estimate ?? item.price_range)}
-                    </span>
+                    <div className="p-4">
+                      <h3 className="font-bold text-base text-charcoalToba group-hover:text-ulosRed transition">
+                        {item.name || item.spot_name}
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-1 flex items-start gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-ulosRed shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">{item.address || item.location}</span>
+                      </p>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setBookingItem(item)}
-                    className="mt-3 w-full rounded-lg bg-ulosRed px-3 py-2.5 text-xs font-semibold text-white hover:bg-deepMaroon"
-                  >
-                    Reservasi meja
-                  </button>
+
+                  <div className="border-t border-gray-100 p-4 bg-warmGray/40">
+                    <div className="flex items-center justify-between text-xs mb-2">
+                      <span className="text-gray-600">Kisaran harga</span>
+                      <span className="font-heading font-bold text-ulosRed">
+                        {item.priceRange || formatRupiah(item.price_estimate)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setDetailItem(item)
+                      }}
+                      className="w-full rounded-lg bg-ulosRed px-3 py-2 text-xs font-bold text-white transition hover:bg-deepMaroon"
+                    >
+                      Lihat Deskripsi & Reservasi
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
             </div>
           </>
         )}
       </div>
+
+      {/* Product Detail Modal */}
+      {detailItem && (
+        <ProductDetailModal
+          item={detailItem}
+          kind="culinary"
+          onClose={() => setDetailItem(null)}
+          onOpenBooking={(culinaryToBook) => {
+            setBookingItem(culinaryToBook)
+          }}
+        />
+      )}
+
+      {/* Booking Dialog */}
       {bookingItem && (
         <BookingRequestDialog
           item={bookingItem}

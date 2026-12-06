@@ -11,10 +11,20 @@ import {
   Package,
   Search,
   Sparkles,
-  Utensils,
   Users,
+  Utensils,
 } from 'lucide-react'
 import { api } from '../lib/api'
+import {
+  HOTELS as FALLBACK_HOTELS,
+  DESTINATIONS as FALLBACK_DESTINATIONS,
+  RESTAURANTS as FALLBACK_CULINARIES,
+  BOATS as FALLBACK_BOATS,
+  PACKAGES as FALLBACK_PACKAGES,
+  getProductImage,
+} from '../data/catalogData'
+import ProductDetailModal from '../components/ProductDetailModal'
+import BookingRequestDialog from '../components/BookingRequestDialog'
 
 const formatRupiah = (amount) =>
   new Intl.NumberFormat('id-ID', {
@@ -54,14 +64,6 @@ function SectionHeading({ eyebrow, title, description, to, action }) {
   )
 }
 
-function CatalogMessage({ children }) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white px-5 py-8 text-center text-sm text-gray-500">
-      {children}
-    </div>
-  )
-}
-
 function CatalogImage({ src, alt, className }) {
   return src ? (
     <img src={src} alt={alt} className={className} />
@@ -82,17 +84,21 @@ export default function Home() {
   const [mapPlace, setMapPlace] = useState('Parapat, Girsang Sipangan Bolon')
   const [minDate] = useState(() => {
     const today = new Date()
-    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
+      today.getDate()
+    ).padStart(2, '0')}`
   })
-  const [hotels, setHotels] = useState([])
-  const [destinations, setDestinations] = useState([])
-  const [packages, setPackages] = useState([])
-  const [culinaries, setCulinaries] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [loadWarning, setLoadWarning] = useState(false)
+
+  const [hotels, setHotels] = useState(FALLBACK_HOTELS)
+  const [destinations, setDestinations] = useState(FALLBACK_DESTINATIONS)
+  const [packages, setPackages] = useState(FALLBACK_PACKAGES)
+  const [culinaries, setCulinaries] = useState(FALLBACK_CULINARIES)
+
+  // Selected item state for detail modal
+  const [detailModal, setDetailModal] = useState(null) // { item, kind }
+  const [bookingDialog, setBookingDialog] = useState(null) // { item, kind }
 
   useEffect(() => {
-    if (loading) return undefined
     const sectionId = location.hash.slice(1)
     if (!sectionId) return undefined
 
@@ -100,35 +106,33 @@ export default function Home() {
       document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [location.hash, loading])
+  }, [location.hash])
 
   useEffect(() => {
     async function loadHomeData() {
-      setLoading(true)
-      const results = await Promise.allSettled([
-        api.catalog.list('hotels').then((items) => items.slice(-4).reverse()),
-        api.catalog.list('destinations').then((items) => items.slice(-4).reverse()),
-        api.catalog.list('tour_packages').then((items) => items.slice(-10).reverse()),
-        api.catalog.list('culinaries').then((items) => items.slice(-4).reverse()),
-      ])
-      const labels = ['hotels', 'destinations', 'tour packages', 'culinaries']
-      results.forEach((result, index) => {
-        if (result.status === 'rejected') {
-          console.error(`Unable to load homepage ${labels[index]}`, result.reason)
-        }
-      })
-      const [hotelData, destinationData, packageData, culinaryData] = results.map(
-        (result) => (result.status === 'fulfilled' ? result.value : null)
-      )
+      try {
+        const [hotelRes, destRes, pkgRes, culRes] = await Promise.allSettled([
+          api.catalog.list('hotels'),
+          api.catalog.list('destinations'),
+          api.catalog.list('tour_packages'),
+          api.catalog.list('culinaries'),
+        ])
 
-      if (hotelData) setHotels(hotelData)
-      if (destinationData) setDestinations(destinationData)
-      if (packageData) setPackages(packageData)
-      if (culinaryData) setCulinaries(culinaryData)
-      setLoadWarning(
-        results.some((result) => result.status === 'rejected')
-      )
-      setLoading(false)
+        if (hotelRes.status === 'fulfilled' && hotelRes.value?.length) {
+          setHotels(hotelRes.value)
+        }
+        if (destRes.status === 'fulfilled' && destRes.value?.length) {
+          setDestinations(destRes.value)
+        }
+        if (pkgRes.status === 'fulfilled' && pkgRes.value?.length) {
+          setPackages(pkgRes.value)
+        }
+        if (culRes.status === 'fulfilled' && culRes.value?.length) {
+          setCulinaries(culRes.value)
+        }
+      } catch (err) {
+        console.warn('Menggunakan data sampel lokal:', err)
+      }
     }
 
     loadHomeData()
@@ -151,78 +155,22 @@ export default function Home() {
     navigate(queryString ? `${categoryTarget}?${queryString}` : categoryTarget)
   }
 
-  const packageCategory = (item) =>
-    `${item.package_type || ''} ${item.tier_badge || ''}`.toLowerCase()
-  const budgetPackages = packages.filter((item) => packageCategory(item).includes('hemat')).slice(0, 3)
-  const completePackages = packages.filter((item) => packageCategory(item).includes('komplit')).slice(0, 3)
-  const otherPackages = packages
-    .filter((item) => !packageCategory(item).includes('hemat') && !packageCategory(item).includes('komplit'))
-    .slice(0, 3)
-  const mapPlaces = destinations.slice(0, 3)
+  const budgetPackages = packages.filter((item) =>
+    (item.type || item.package_type || '').toLowerCase().includes('hemat')
+  ).slice(0, 3)
+
+  const completePackages = packages.filter((item) =>
+    (item.type || item.package_type || '').toLowerCase().includes('komplit')
+  ).slice(0, 3)
+
+  const mapPlaces = destinations.slice(0, 4)
   const cultureDestinations = destinations
     .filter((item) => /budaya|sejarah/i.test(item.category || ''))
     .slice(0, 2)
 
-  function renderPackageCards(items, emptyMessage) {
-    if (loading) return <CatalogMessage>Memuat paket wisata...</CatalogMessage>
-    if (items.length === 0) return <CatalogMessage>{emptyMessage}</CatalogMessage>
-
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {items.map((item) => (
-          <Link
-            key={item.id}
-            to="/paket"
-            className="group overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <CatalogImage
-              src={item.image_url}
-              alt={item.title}
-              className="h-48 w-full object-cover"
-            />
-            <div className="p-4">
-              <div className="flex items-center gap-2">
-                <span className="rounded bg-creamToba px-2.5 py-1 text-[10px] font-bold uppercase text-deepMaroon">
-                  {item.tier_badge || item.package_type || 'Paket Wisata'}
-                </span>
-                {item.duration_label && (
-                  <span className="text-[10px] font-semibold text-tobaTeal">
-                    {item.duration_label}
-                  </span>
-                )}
-              </div>
-              <h3 className="font-heading text-base font-extrabold text-charcoalToba mt-2">
-                {item.title}
-              </h3>
-              {Array.isArray(item.included_items) && item.included_items.length > 0 ? (
-                <ul className="mt-3 space-y-1.5">
-                  {item.included_items.slice(0, 3).map((included) => (
-                    <li key={included} className="text-xs text-gray-600">
-                      <span className="mr-1.5 text-tobaTeal">•</span>
-                      {included}
-                    </li>
-                  ))}
-                </ul>
-              ) : item.description ? (
-                <p className="mt-3 text-xs text-gray-600 line-clamp-2">
-                  {item.description}
-                </p>
-              ) : null}
-              <div className="mt-4 border-t border-gray-100 pt-3">
-                <span className="block text-[11px] text-gray-500">Mulai dari</span>
-                <span className="font-heading font-extrabold text-ulosRed">
-                  {formatRupiah(item.price_per_person)} <span className="text-xs font-medium">/ orang</span>
-                </span>
-              </div>
-            </div>
-          </Link>
-        ))}
-      </div>
-    )
-  }
-
   return (
     <div>
+      {/* Hero */}
       <section id="beranda" className="home-hero relative scroll-mt-24 text-white pt-12 pb-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
@@ -253,6 +201,7 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Floating Search Bar */}
       <div className="home-search max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 relative z-10">
         <form
           onSubmit={handleSearch}
@@ -367,6 +316,7 @@ export default function Home() {
         </form>
       </div>
 
+      {/* 6 Quick Categories */}
       <section id="kategori" className="home-categories max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 scroll-mt-24">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {quickCategories.map((category) => {
@@ -388,198 +338,260 @@ export default function Home() {
       </section>
 
       <div className="home-sections max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {loadWarning && (
-          <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Sebagian katalog belum dapat dimuat. Silakan coba lagi beberapa saat.
-          </p>
-        )}
-
+        {/* Recommended Hotels */}
         <section id="hotel" className="home-section scroll-mt-24">
           <SectionHeading
             eyebrow="REKOMENDASI"
             title="Hotel Pilihan di Parapat"
-            description="Harga referensi per malam — dikonfirmasi mitra sebelum menginap."
+            description="Klik kartu hotel untuk melihat fasilitas & rincian lengkap."
             to="/hotel"
             action="Lihat semua hotel"
           />
-          {loading ? (
-            <CatalogMessage>Memuat daftar hotel...</CatalogMessage>
-          ) : hotels.length === 0 ? (
-            <CatalogMessage>Belum ada data hotel untuk ditampilkan.</CatalogMessage>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-              {hotels.map((hotel) => (
-                <Link
-                  key={hotel.id}
-                  to={`/hotel?q=${encodeURIComponent(hotel.name)}`}
-                  className="overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  <CatalogImage
-                    src={hotel.image_url}
-                    alt={hotel.name}
-                    className="h-48 w-full object-cover"
-                  />
-                  <div className="p-4">
-                    <span className="text-[11px] font-semibold text-tobaTeal">
-                      {hotel.area_tag || hotel.area || 'Parapat'}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {hotels.slice(0, 4).map((hotel) => (
+              <div
+                key={hotel.id}
+                onClick={() => setDetailModal({ item: hotel, kind: 'hotel' })}
+                className="group cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:-translate-y-1 hover:shadow-md flex flex-col justify-between"
+              >
+                <div>
+                  <div className="relative">
+                    <CatalogImage
+                      src={hotel.image_url || hotel.image}
+                      alt={hotel.name}
+                      className="h-48 w-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                    <span className="absolute left-3 top-3 rounded-full bg-charcoalToba/80 px-2.5 py-1 text-[10px] font-semibold text-white">
+                      {hotel.area || hotel.area_tag || 'Parapat'}
                     </span>
-                    <h3 className="font-heading text-base font-extrabold text-charcoalToba mt-1">
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-heading text-base font-extrabold text-charcoalToba group-hover:text-ulosRed transition">
                       {hotel.name}
                     </h3>
-                    <p className="mt-1 flex items-start gap-1.5 text-xs text-gray-500">
+                    <p className="mt-1 flex items-start gap-1.5 text-xs text-gray-500 line-clamp-2">
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ulosRed" />
-                      <span>{hotel.location_label || hotel.address || hotel.area || 'Parapat'}</span>
+                      <span>{hotel.address || hotel.location_label || hotel.area}</span>
                     </p>
                   </div>
-                  <div className="flex items-center justify-between border-t border-gray-100 bg-warmGray px-4 py-3">
-                    <span className="text-[11px] text-gray-500">Mulai dari (estimasi)</span>
-                    <span className="font-heading text-sm font-extrabold text-ulosRed">
-                      {formatRupiah(hotel.price_per_night)} <span className="text-[10px] font-medium">/ malam</span>
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
+                </div>
+                <div className="flex items-center justify-between border-t border-gray-100 bg-warmGray/60 px-4 py-3">
+                  <span className="text-[11px] text-gray-500">Mulai dari (estimasi)</span>
+                  <span className="font-heading text-sm font-extrabold text-ulosRed">
+                    {formatRupiah(hotel.priceMin || hotel.price_per_night)} <span className="text-[10px] font-medium">/ malam</span>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
 
+        {/* Popular Destinations */}
         <section id="destinasi" className="home-section scroll-mt-24">
           <SectionHeading
             eyebrow="POPULER"
             title="Destinasi Wisata Parapat"
+            description="Klik kartu untuk deskripsi lengkap & rekomendasi aktivitas."
             to="/destinasi"
             action="Semua destinasi"
           />
-          {loading ? (
-            <CatalogMessage>Memuat destinasi wisata...</CatalogMessage>
-          ) : destinations.length === 0 ? (
-            <CatalogMessage>Belum ada data destinasi untuk ditampilkan.</CatalogMessage>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-              {destinations.map((destination) => {
-                const hasTicketPrice =
-                  destination.ticket_price !== null && destination.ticket_price !== undefined
-                const ticketPrice = Number(destination.ticket_price)
-                return (
-                  <Link
-                    key={destination.id}
-                    to="/destinasi"
-                    className="overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:-translate-y-0.5 hover:shadow-md"
-                  >
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {destinations.slice(0, 4).map((destination) => (
+              <div
+                key={destination.id}
+                onClick={() => setDetailModal({ item: destination, kind: 'destination' })}
+                className="group cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:-translate-y-1 hover:shadow-md flex flex-col justify-between"
+              >
+                <div>
+                  <div className="relative">
                     <CatalogImage
-                      src={destination.image_url}
+                      src={destination.image_url || destination.image}
                       alt={destination.name}
-                      className="h-48 w-full object-cover"
+                      className="h-48 w-full object-cover group-hover:scale-105 transition duration-300"
                     />
-                    <div className="p-4">
-                      <span className="text-[11px] font-semibold text-tobaTeal">
-                        {destination.category || 'Destinasi'}
-                      </span>
-                      <h3 className="font-heading text-base font-extrabold text-charcoalToba mt-1">
-                        {destination.name}
-                      </h3>
-                      <p className="mt-1.5 text-xs leading-relaxed text-gray-500 line-clamp-3">
-                        {destination.description}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3 text-xs">
-                      <span className="text-gray-500">Tiket masuk</span>
-                      <span className="font-bold text-charcoalToba">
-                        {!hasTicketPrice ? 'Perlu konfirmasi' : ticketPrice === 0 ? 'Gratis' : formatRupiah(ticketPrice)}
-                      </span>
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-          )}
+                    <span className="absolute left-3 top-3 rounded-full bg-tobaTeal px-2.5 py-1 text-[10px] font-semibold text-white">
+                      {destination.category}
+                    </span>
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-heading text-base font-extrabold text-charcoalToba group-hover:text-ulosRed transition">
+                      {destination.name}
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-gray-500 line-clamp-3">
+                      {destination.desc || destination.description}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3 text-xs">
+                  <span className="text-gray-500">Tiket masuk</span>
+                  <span className="font-bold text-charcoalToba">
+                    {destination.ticketText || formatRupiah(destination.ticketPrice ?? destination.ticket_price)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
 
+        {/* Paket Wisata Hemat & Komplit */}
         <div id="paket" className="space-y-12 scroll-mt-24">
           <section id="paket-hemat" className="home-section scroll-mt-24">
             <SectionHeading
               eyebrow="PAKET HEMAT"
               title="Liburan Toba dengan Budget Bersahabat"
-              description="Hotel, kapal wisata, destinasi, dan kuliner lokal — satu harga per orang."
+              description="Klik kartu untuk rincian termasuk, jadwal & pilihan pemesanan."
               to="/paket"
               action="Semua Paket Hemat"
             />
-            {renderPackageCards(budgetPackages, 'Belum ada paket hemat untuk ditampilkan.')}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {budgetPackages.map((pkg) => (
+                <div
+                  key={pkg.id}
+                  onClick={() => setDetailModal({ item: pkg, kind: 'package' })}
+                  className="group cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:-translate-y-1 hover:shadow-md flex flex-col justify-between"
+                >
+                  <div className="relative">
+                    <CatalogImage
+                      src={getProductImage(pkg, 'package')}
+                      alt={pkg.title}
+                      className="h-48 w-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                    <span className="absolute left-3 top-3 rounded-md bg-tobaTeal px-2.5 py-1 text-[10px] font-bold text-white uppercase">
+                      {pkg.type || pkg.package_type || 'Paket Hemat'}
+                    </span>
+                  </div>
+                  <div className="p-4 flex-1 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] font-semibold text-tobaTeal uppercase tracking-wider">
+                        {pkg.duration || pkg.duration_label}
+                      </span>
+                      <h3 className="font-heading text-base font-extrabold text-charcoalToba mt-1 group-hover:text-ulosRed transition">
+                        {pkg.title}
+                      </h3>
+                      {Array.isArray(pkg.highlights) && pkg.highlights.length > 0 ? (
+                        <ul className="mt-3 space-y-1 text-xs text-gray-600">
+                          {pkg.highlights.slice(0, 3).map((hl) => (
+                            <li key={hl}>• {hl}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
+                      <span className="text-[11px] text-gray-500">Mulai dari</span>
+                      <span className="font-heading font-extrabold text-ulosRed">
+                        {formatRupiah(pkg.price || pkg.price_per_person)}{' '}
+                        <span className="text-xs font-normal text-gray-500">/ orang</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </section>
 
-          <section id="sewa-kapal" className="home-section scroll-mt-24">
+          <section id="paket-komplit" className="home-section scroll-mt-24">
             <SectionHeading
               eyebrow="PAKET KOMPLIT"
               title="Pengalaman Lengkap, Tanpa Repot"
-              description="Termasuk pengalaman kapal wisata dan pilihan layanan lokal."
-              to="/sewa-kapal"
-              action="Lihat layanan kapal"
+              description="Termasuk hotel resor, kapal privat, dan pemandu lokal."
+              to="/paket"
+              action="Semua Paket Komplit"
             />
-            {renderPackageCards(completePackages, 'Belum ada paket komplit untuk ditampilkan.')}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {completePackages.map((pkg) => (
+                <div
+                  key={pkg.id}
+                  onClick={() => setDetailModal({ item: pkg, kind: 'package' })}
+                  className="group cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:-translate-y-1 hover:shadow-md flex flex-col sm:flex-row justify-between"
+                >
+                  <div className="relative sm:w-1/2 h-52 sm:h-auto">
+                    <CatalogImage
+                      src={getProductImage(pkg, 'package')}
+                      alt={pkg.title}
+                      className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                    <span className="absolute left-3 top-3 rounded-md bg-ulosRed px-2.5 py-1 text-[10px] font-bold text-white uppercase">
+                      {pkg.type || pkg.package_type || 'Paket Komplit'}
+                    </span>
+                  </div>
+                  <div className="p-5 sm:w-1/2 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] font-semibold text-tobaTeal uppercase tracking-wider">
+                        {pkg.duration || pkg.duration_label}
+                      </span>
+                      <h3 className="font-heading text-base font-extrabold text-charcoalToba mt-1 group-hover:text-ulosRed transition">
+                        {pkg.title}
+                      </h3>
+                      {Array.isArray(pkg.highlights) && (
+                        <ul className="mt-2 space-y-1 text-xs text-gray-600">
+                          {pkg.highlights.map((hl) => (
+                            <li key={hl}>• {hl}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
+                      <span className="text-[11px] text-gray-500">Estimasi</span>
+                      <span className="font-heading font-extrabold text-ulosRed">
+                        {formatRupiah(pkg.price || pkg.price_per_person)} <span className="text-xs font-normal text-gray-500">/orang</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </section>
-
-          {otherPackages.length > 0 && (
-            <section className="home-section">
-              <SectionHeading
-                eyebrow="PAKET WISATA"
-                title="Pilihan Paket Lainnya"
-                to="/paket"
-                action="Semua paket"
-              />
-              {renderPackageCards(otherPackages, 'Belum ada paket lainnya.')}
-            </section>
-          )}
         </div>
 
+        {/* Culinary Spotlight */}
         <section id="kuliner" className="home-section scroll-mt-24">
           <SectionHeading
             eyebrow="KULINER LOKAL"
             title="Tempat Makan Favorit"
-            description="Direktori UMKM kuliner di sekitar destinasi wisata."
+            description="Klik kartu untuk rincian jam, lokasi & reservasi."
             to="/kuliner"
             action="Direktori kuliner"
           />
-          {loading ? (
-            <CatalogMessage>Memuat kuliner lokal...</CatalogMessage>
-          ) : culinaries.length === 0 ? (
-            <CatalogMessage>Belum ada data kuliner untuk ditampilkan.</CatalogMessage>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-              {culinaries.map((item) => (
-                <Link
-                  key={item.id}
-                  to="/kuliner"
-                  className="overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  <CatalogImage
-                    src={item.image_url}
-                    alt={item.name}
-                    className="h-48 w-full object-cover"
-                  />
-                  <div className="p-4">
-                    <span className="text-[11px] font-semibold text-tobaTeal">
-                      {item.specialty || 'Kuliner lokal'}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {culinaries.slice(0, 4).map((item) => (
+              <div
+                key={item.id}
+                onClick={() => setDetailModal({ item, kind: 'culinary' })}
+                className="group cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:-translate-y-1 hover:shadow-md flex flex-col justify-between"
+              >
+                <div>
+                  <div className="relative">
+                    <CatalogImage
+                      src={getProductImage(item, 'culinary')}
+                      alt={item.name}
+                      className="h-48 w-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                    <span className="absolute left-3 top-3 rounded-full bg-deepMaroon/90 px-2.5 py-1 text-[10px] font-semibold text-white">
+                      {item.categoryLabel || item.specialty || 'Kuliner'}
                     </span>
-                    <h3 className="font-heading text-base font-extrabold text-charcoalToba mt-1">
-                      {item.name}
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-heading text-base font-extrabold text-charcoalToba group-hover:text-ulosRed transition">
+                      {item.name || item.spot_name}
                     </h3>
-                    <p className="mt-1.5 flex items-start gap-1.5 text-xs text-gray-500">
+                    <p className="mt-1 flex items-start gap-1.5 text-xs text-gray-500 line-clamp-2">
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ulosRed" />
-                      <span>{item.location || item.spot_name || 'Parapat'}</span>
+                      <span>{item.address || item.location || 'Parapat'}</span>
                     </p>
                   </div>
-                  <div className="border-t border-gray-100 px-4 py-3 text-xs">
-                    <span className="text-gray-500">Kisaran harga</span>
-                    <span className="ml-2 font-bold text-ulosRed">
-                      {item.price_range || (item.price_estimate ? formatRupiah(item.price_estimate) : 'Hubungi mitra')}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
+                </div>
+                <div className="border-t border-gray-100 px-4 py-3 text-xs flex items-center justify-between text-gray-600">
+                  <span>Kisaran harga</span>
+                  <span className="font-bold text-ulosRed">
+                    {item.priceRange || formatRupiah(item.price_estimate)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
 
+        {/* Tourism Map Section */}
         <section className="home-section grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           <div>
             <span className="text-[11px] font-bold tracking-widest uppercase text-ulosRed">
@@ -617,6 +629,7 @@ export default function Home() {
           />
         </section>
 
+        {/* Custom Itinerary Banner */}
         <section id="itinerary" className="home-section scroll-mt-24 overflow-hidden rounded-2xl bg-deepMaroon text-white">
           <div className="gorga-bg grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-6 p-8 lg:p-12">
             <div>
@@ -639,6 +652,7 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Batak Culture Banner */}
         <section className="home-section grid grid-cols-1 lg:grid-cols-2 gap-8 overflow-hidden rounded-2xl bg-white">
           <img
             src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80"
@@ -658,19 +672,20 @@ export default function Home() {
             {cultureDestinations.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-2">
                 {cultureDestinations.map((destination) => (
-                  <Link
+                  <button
                     key={destination.id}
-                    to="/destinasi"
-                    className="rounded-full border border-gray-200 px-3.5 py-2 text-xs font-semibold text-charcoalToba hover:border-ulosRed"
+                    onClick={() => setDetailModal({ item: destination, kind: 'destination' })}
+                    className="rounded-full border border-gray-200 px-3.5 py-2 text-xs font-semibold text-charcoalToba hover:border-ulosRed transition"
                   >
                     {destination.name}
-                  </Link>
+                  </button>
                 ))}
               </div>
             )}
           </div>
         </section>
 
+        {/* Features / Why ParapatGo */}
         <section className="home-section">
           <div className="mb-6 text-center">
             <span className="text-[11px] font-bold tracking-widest uppercase text-ulosRed">
@@ -726,6 +741,27 @@ export default function Home() {
           </div>
         </section>
       </div>
+
+      {/* Product Detail Modal */}
+      {detailModal && (
+        <ProductDetailModal
+          item={detailModal.item}
+          kind={detailModal.kind}
+          onClose={() => setDetailModal(null)}
+          onOpenBooking={(itemToBook, kindToBook) => {
+            setBookingDialog({ item: itemToBook, kind: kindToBook })
+          }}
+        />
+      )}
+
+      {/* Booking Dialog */}
+      {bookingDialog && (
+        <BookingRequestDialog
+          item={bookingDialog.item}
+          kind={bookingDialog.kind}
+          onClose={() => setBookingDialog(null)}
+        />
+      )}
     </div>
   )
 }
