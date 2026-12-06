@@ -54,6 +54,196 @@ BEGIN
 END
 $$;
 
+ALTER TABLE public.tour_packages
+  ADD COLUMN IF NOT EXISTS excluded_items text[] NOT NULL DEFAULT '{}'::text[],
+  ADD COLUMN IF NOT EXISTS schedule text[] NOT NULL DEFAULT '{}'::text[];
+
+INSERT INTO public.tour_packages (
+  title,
+  package_type,
+  tier_badge,
+  duration_label,
+  price_per_person,
+  highlights,
+  included_items,
+  excluded_items,
+  image_url,
+  description,
+  schedule
+)
+SELECT
+  seed.title,
+  seed.package_type,
+  seed.tier_badge,
+  seed.duration_label,
+  seed.price_per_person,
+  seed.highlights,
+  seed.included_items,
+  seed.excluded_items,
+  seed.image_url,
+  seed.description,
+  seed.schedule
+FROM (
+  VALUES
+    (
+      'Paket Hemat Parapat Santai',
+      'Paket Hemat',
+      'Paket Hemat',
+      '2 HARI 1 MALAM',
+      299000::numeric,
+      ARRAY[
+        'Hotel dekat pelabuhan Tiga Raja',
+        'Kapal wisata Batu Gantung',
+        'Makan siang di Rumah Makan Marina'
+      ]::text[],
+      ARRAY[
+        '1 malam menginap di hotel mitra area Tiga Raja (Standard Room)',
+        'Tiket kapal wisata Batu Gantung (PP)',
+        '1x Voucher makan siang di Rumah Makan Marina',
+        'E-Voucher QR terpadu ParapatGo'
+      ]::text[],
+      ARRAY[
+        'Transportasi dari/ke kota asal',
+        'Pengeluaran pribadi di luar paket'
+      ]::text[],
+      NULL::text,
+      ''::text,
+      ARRAY[
+        'Hari 1: Check-in hotel (14.00) → Jalan sore di Pantai Bebas Parapat',
+        'Hari 2: Sarapan → Wisata kapal Batu Gantung → Makan siang di RM Marina → Check-out'
+      ]::text[]
+    ),
+    (
+      'Paket Hemat Jelajah Alam Sibaganding',
+      'Paket Hemat',
+      'Paket Hemat',
+      '2 HARI 1 MALAM',
+      449000::numeric,
+      ARRAY[
+        'Hotel Tiga Raja + sarapan',
+        'Monkey Forest Sibaganding',
+        'Wisata perahu Batu Gantung'
+      ]::text[],
+      ARRAY[
+        '1 malam menginap + sarapan',
+        'Tiket masuk Monkey Forest Sibaganding',
+        'Perahu wisata Batu Gantung',
+        'E-Voucher QR digital'
+      ]::text[],
+      ARRAY[
+        'Transportasi antar titik darat',
+        'Makan malam'
+      ]::text[],
+      NULL::text,
+      ''::text,
+      ARRAY[
+        'Hari 1: Check-in → Kunjungan Monkey Forest Sibaganding → Sunset Danau Toba',
+        'Hari 2: Sarapan → Tur perahu Batu Gantung → Check-out'
+      ]::text[]
+    ),
+    (
+      'Paket Hemat Backpacker Toba',
+      'Paket Hemat',
+      'Paket Hemat',
+      '3 HARI 2 MALAM',
+      649000::numeric,
+      ARRAY[
+        '2 malam hotel ekonomis',
+        'Trekking ekowisata Girsang',
+        'Sunrise Dolok Simarbalatuk'
+      ]::text[],
+      ARRAY[
+        '2 malam kamar ekonomis mitra Parapat',
+        'Pemandu lokal trekking Harangan Girsang & Dolok Simarbalatuk',
+        '1x Voucher kopi di kedai mitra'
+      ]::text[],
+      ARRAY[
+        'Perlengkapan trekking pribadi',
+        'Makan siang & malam'
+      ]::text[],
+      NULL::text,
+      ''::text,
+      ARRAY[
+        'Hari 1: Kedatangan di Parapat → Check-in → Pantai Bebas',
+        'Hari 2: Trekking Harangan Girsang Paradise → Ngopi sore',
+        'Hari 3: Sunrise Dolok Simarbalatuk → Check-out'
+      ]::text[]
+    ),
+    (
+      'Paket Komplit Heritage Toba',
+      'Paket Komplit',
+      'Paket Komplit',
+      '3 HARI 2 MALAM',
+      1850000::numeric,
+      ARRAY[
+        'Resor Niagara - Deluxe Lake View',
+        'Kapal privat & pemandu',
+        'Pesanggrahan Bung Karno'
+      ]::text[],
+      ARRAY[
+        '2 malam di Hotel Niagara Parapat (Deluxe Lake View)',
+        'Sewa kapal privat wisata Batu Gantung & Teluk Parapat',
+        'Tur budaya Huta Simandalahi & Pesanggrahan Bung Karno',
+        '2x Voucher kuliner khas Batak & Nusantara'
+      ]::text[],
+      ARRAY[
+        'Tiket pesawat/transportasi luar Parapat'
+      ]::text[],
+      NULL::text,
+      ''::text,
+      ARRAY[
+        'Hari 1: Check-in Niagara Parapat → Makan malam tepi danau',
+        'Hari 2: Kapal privat Batu Gantung → Wisata sejarah & budaya',
+        'Hari 3: Fasilitas resor → Check-out'
+      ]::text[]
+    ),
+    (
+      'Paket Komplit Smart Cabin Bobocabin',
+      'Paket Komplit',
+      'Paket Komplit',
+      '3 HARI 2 MALAM',
+      2950000::numeric,
+      ARRAY[
+        'Smart Cabin Bobocabin',
+        'BBQ & fire pit',
+        'Tur Samosir'
+      ]::text[],
+      ARRAY[
+        '2 malam di Bobocabin Patra Parapat',
+        'Paket BBQ & Fire Pit malam hari',
+        'Speedboat charter Parapat - Tuktuk Samosir (PP)',
+        'Voucher kafe & kuliner Parapat'
+      ]::text[],
+      ARRAY[
+        'Belanja suvenir pribadi'
+      ]::text[],
+      NULL::text,
+      ''::text,
+      ARRAY[
+        'Hari 1: Check-in Bobocabin → Malam BBQ & api unggun',
+        'Hari 2: Speedboat ke Tuktuk Samosir → Kembali ke Parapat',
+        'Hari 3: Santai pagi menghadap danau → Check-out'
+      ]::text[]
+    )
+) AS seed(
+  title,
+  package_type,
+  tier_badge,
+  duration_label,
+  price_per_person,
+  highlights,
+  included_items,
+  excluded_items,
+  image_url,
+  description,
+  schedule
+)
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM public.tour_packages AS existing
+  WHERE lower(btrim(existing.title)) = lower(btrim(seed.title))
+);
+
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 REVOKE INSERT, UPDATE, DELETE ON public.profiles FROM PUBLIC, anon, authenticated;
 GRANT SELECT, UPDATE (full_name, phone) ON public.profiles TO authenticated;

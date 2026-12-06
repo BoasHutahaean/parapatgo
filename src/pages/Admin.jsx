@@ -75,6 +75,7 @@ const INITIAL_FORMS = {
     highlights: 'Tiket destinasi, Kapal danau, Makan siang',
     included_items: '',
     excluded_items: '',
+    schedule: '',
     description: '',
   },
 }
@@ -100,6 +101,7 @@ function formFromRecord(type, record) {
     'highlights',
     'included_items',
     'excluded_items',
+    'schedule',
   ])
 
   for (const field of Object.keys(form)) {
@@ -382,6 +384,7 @@ export default function Admin() {
       highlights: splitCommaList(currentForm.highlights),
       included_items: splitCommaList(currentForm.included_items),
       excluded_items: splitCommaList(currentForm.excluded_items),
+      schedule: splitCommaList(currentForm.schedule),
       image_url: imageUrl,
       description: currentForm.description.trim(),
     }
@@ -1092,6 +1095,17 @@ export default function Admin() {
                         className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
                       />
                     </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-charcoalToba mb-1">
+                      Itinerary (pisahkan setiap hari dengan koma)
+                    </label>
+                    <textarea
+                      rows="3"
+                      value={form.schedule}
+                      onChange={(e) => handleFieldChange('schedule', e.target.value)}
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-warmGray"
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-charcoalToba mb-1">Deskripsi</label>

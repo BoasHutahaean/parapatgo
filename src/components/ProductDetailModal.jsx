@@ -54,6 +54,9 @@ export default function ProductDetailModal({ item, kind, onClose, onOpenBooking 
 
   if (!item) return null
 
+  const includedItems = Array.isArray(item.included) ? item.included : item.included_items
+  const excludedItems = Array.isArray(item.excluded) ? item.excluded : item.excluded_items
+
   // Normalize image URL
   const imageUrl =
     getProductImage(item, kind) ||
@@ -394,26 +397,26 @@ export default function ProductDetailModal({ item, kind, onClose, onOpenBooking 
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {Array.isArray(item.included) && item.included.length > 0 && (
+                {Array.isArray(includedItems) && includedItems.length > 0 && (
                   <div className="bg-emerald-50/50 p-4 rounded-xl border border-emerald-100">
                     <h4 className="font-bold text-xs text-emerald-800 mb-2 flex items-center gap-1">
                       <CheckCircle2 className="w-4 h-4" /> Sudah Termasuk:
                     </h4>
                     <ul className="space-y-1.5 text-xs text-gray-700">
-                      {item.included.map((inc) => (
+                      {includedItems.map((inc) => (
                         <li key={inc}>✓ {inc}</li>
                       ))}
                     </ul>
                   </div>
                 )}
 
-                {Array.isArray(item.excluded) && item.excluded.length > 0 && (
+                {Array.isArray(excludedItems) && excludedItems.length > 0 && (
                   <div className="bg-rose-50/50 p-4 rounded-xl border border-rose-100">
                     <h4 className="font-bold text-xs text-ulosRed mb-2 flex items-center gap-1">
                       <XCircle className="w-4 h-4" /> Tidak Termasuk:
                     </h4>
                     <ul className="space-y-1.5 text-xs text-gray-700">
-                      {item.excluded.map((exc) => (
+                      {excludedItems.map((exc) => (
                         <li key={exc}>• {exc}</li>
                       ))}
                     </ul>
