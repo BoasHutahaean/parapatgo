@@ -320,7 +320,6 @@ export default function Admin() {
       return {
         name: currentForm.name.trim(),
         area: areaValue,
-        area_tag: areaValue,
         location_label: currentForm.location_label.trim(),
         price_per_night: Number(currentForm.price_per_night || 0),
         rating: Number(currentForm.rating || 4.5),
