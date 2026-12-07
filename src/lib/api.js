@@ -228,9 +228,10 @@ async function createBooking(booking) {
       item_name: itemName,
       estimate_total: estimate,
       details,
-      status: 'pending',
+      status: 'pending_approval',
+      payment_status: 'unpaid',
     })
-    .select('id, status')
+    .select('id, status, payment_status')
     .single()
   throwIfError(error)
   return data
@@ -344,9 +345,105 @@ export const api = {
       return data || []
     },
     create: createBooking,
+    approve: async (id, { admin_note = '', final_total } = {}) => {
+      await requireAdmin()
+      const payload = {
+        status: 'approved_unpaid',
+        payment_status: 'unpaid',
+        approved_at: new Date().toISOString(),
+        admin_note: String(admin_note || '').trim() || null,
+      }
+      if (final_total !== undefined && final_total !== null && String(final_total).trim() !== '') {
+        const parsed = Number(final_total)
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          throw requestError('Harga final harus berupa angka valid minimal 0.', 422)
+        }
+        payload.final_total = parsed
+      }
+      const { data, error } = await supabase
+        .from('booking_requests')
+        .update(payload)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle()
+      throwIfError(error)
+      if (!data) throw requestError('Pesanan tidak ditemukan atau tidak dapat disetujui.', 404)
+      return data
+    },
+    reject: async (id, { admin_note = '' } = {}) => {
+      await requireAdmin()
+      const { data, error } = await supabase
+        .from('booking_requests')
+        .update({
+          status: 'rejected',
+          admin_note: String(admin_note || '').trim() || null,
+        })
+        .eq('id', id)
+        .select('*')
+        .maybeSingle()
+      throwIfError(error)
+      if (!data) throw requestError('Pesanan tidak ditemukan atau tidak dapat ditolak.', 404)
+      return data
+    },
+    confirmPaid: async (id, { admin_note } = {}) => {
+      await requireAdmin()
+      const payload = {
+        status: 'paid',
+        payment_status: 'paid',
+        paid_at: new Date().toISOString(),
+      }
+      if (admin_note !== undefined) {
+        payload.admin_note = String(admin_note || '').trim() || null
+      }
+      const { data, error } = await supabase
+        .from('booking_requests')
+        .update(payload)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle()
+      throwIfError(error)
+      if (!data) throw requestError('Pesanan tidak ditemukan atau tidak dapat dikonfirmasi lunas.', 404)
+      return data
+    },
+    submitPayment: async (id, { payment_method, payment_channel, payment_code }) => {
+      const user = await requireCurrentUser()
+      const method = String(payment_method || '').trim()
+      const channel = String(payment_channel || '').trim()
+      const code = String(payment_code || '').trim()
+      if (!method || !code || !['qris', 'ewallet', 'mbanking'].includes(channel)) {
+        throw requestError('Pilih metode pembayaran yang valid terlebih dahulu.', 422)
+      }
+      const { data, error } = await supabase
+        .from('booking_requests')
+        .update({
+          payment_method: method,
+          payment_channel: channel,
+          payment_code: code,
+          payment_status: 'pending_verification',
+        })
+        .eq('id', id)
+        .eq('user_id', user.id)
+        .eq('status', 'approved_unpaid')
+        .select('*')
+        .maybeSingle()
+      throwIfError(error)
+      if (!data) {
+        throw requestError(
+          'Pesanan belum berstatus disetujui atau sudah berubah statusnya.',
+          404
+        )
+      }
+      return data
+    },
     updateStatus: async (id, status) => {
       const user = await requireCurrentUser()
-      const adminStatuses = ['pending', 'confirmed', 'declined', 'cancelled']
+      const adminStatuses = [
+        'pending_approval',
+        'approved_unpaid',
+        'paid',
+        'rejected',
+        'cancelled',
+      ]
       if (user.role === 'admin') {
         if (!adminStatuses.includes(status)) throw requestError('Status permintaan tidak valid.', 422)
       } else if (status !== 'cancelled') {
@@ -355,12 +452,30 @@ export const api = {
 
       let query = supabase.from('booking_requests').update({ status }).eq('id', id)
       if (user.role !== 'admin') {
-        query = query.eq('user_id', user.id).eq('status', 'pending')
+        query = query.eq('user_id', user.id).in('status', ['pending_approval', 'pending'])
       }
       const { data, error } = await query.select('id').maybeSingle()
       throwIfError(error)
       if (!data) throw requestError('Permintaan tidak ditemukan atau statusnya sudah berubah.', 404)
       return data
+    },
+    subscribeToChanges: (onChange, userId = null) => {
+      const channelName = userId
+        ? `booking-requests-user-${userId}`
+        : `booking-requests-all-${Date.now()}`
+      const filterConfig = userId
+        ? { event: '*', schema: 'public', table: 'booking_requests', filter: `user_id=eq.${userId}` }
+        : { event: '*', schema: 'public', table: 'booking_requests' }
+      const channel = supabase
+        .channel(channelName)
+        .on('postgres_changes', filterConfig, (payload) => {
+          onChange(payload)
+        })
+        .subscribe()
+
+      return () => {
+        supabase.removeChannel(channel)
+      }
     },
   },
   itineraries: {

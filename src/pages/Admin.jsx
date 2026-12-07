@@ -15,6 +15,8 @@ import {
   Utensils,
 } from 'lucide-react'
 import { api } from '../lib/api'
+import AdminOrdersPanel from '../components/AdminOrdersPanel'
+import { normalizeOrderStatus, normalizePaymentStatus } from '../lib/paymentUtils'
 
 const TABS = [
   { id: 'hotels', label: 'Hotel', icon: Building2 },
@@ -22,7 +24,7 @@ const TABS = [
   { id: 'culinaries', label: 'Kuliner', icon: Utensils },
   { id: 'boats', label: 'Sewa Kapal', icon: Anchor },
   { id: 'tour_packages', label: 'Paket Wisata', icon: Package },
-  { id: 'requests', label: 'Permintaan', icon: ClipboardList },
+  { id: 'requests', label: 'Pesanan Masuk', icon: ClipboardList },
 ]
 
 const INITIAL_FORMS = {
@@ -140,94 +142,6 @@ function formFromRecord(type, record) {
   return form
 }
 
-function BookingRequests({ records, loading, submitting, feedback, onStatusChange }) {
-  const statuses = {
-    pending: 'Menunggu',
-    confirmed: 'Dikonfirmasi',
-    declined: 'Ditolak',
-    cancelled: 'Dibatalkan',
-  }
-
-  return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 border-b border-gray-100 pb-3">
-        <h2 className="font-heading text-base font-extrabold text-charcoalToba">
-          Permintaan pelanggan ({records.length})
-        </h2>
-        <p className="mt-1 text-xs text-gray-500">
-          Permintaan baru menunggu konfirmasi admin. Tidak ada pembayaran otomatis.
-        </p>
-      </div>
-      {feedback.message && (
-        <p
-          className={`mb-4 rounded-lg border p-3 text-xs ${
-            feedback.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-red-200 bg-red-50 text-red-700'
-          }`}
-          role={feedback.type === 'error' ? 'alert' : 'status'}
-        >
-          {feedback.message}
-        </p>
-      )}
-      {loading ? (
-        <p className="text-sm text-gray-500">Memuat permintaan...</p>
-      ) : records.length === 0 ? (
-        <p className="text-sm text-gray-500">Belum ada permintaan pemesanan.</p>
-      ) : (
-        <div className="space-y-3">
-          {records.map((item) => {
-            const details = item.details || {}
-            const bookingDate = [details.start_date, details.start_time].filter(Boolean).join(' · ')
-            return (
-              <article key={item.id} className="rounded-xl border border-gray-200 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h3 className="font-semibold text-sm text-charcoalToba">
-                      #{item.id} · {item.item_name}
-                    </h3>
-                    <p className="mt-1 text-xs text-gray-600">
-                      {item.customer_name} · {item.customer_email}
-                      {item.customer_phone ? ` · ${item.customer_phone}` : ''}
-                    </p>
-                    <p className="mt-1 text-xs text-gray-600">
-                      {item.kind} · {bookingDate || 'Tanggal belum dicantumkan'} · {details.guest_count || 1} orang
-                      {Number(details.room_count) > 1 ? ` · ${details.room_count} kamar` : ''}
-                    </p>
-                    {details.notes && (
-                      <p className="mt-2 text-xs text-gray-500">Catatan: {details.notes}</p>
-                    )}
-                    {Array.isArray(details.menu_items) && details.menu_items.length > 0 && (
-                      <p className="mt-1 text-xs text-gray-500">Menu: {details.menu_items.join(', ')}</p>
-                    )}
-                    <p className="mt-2 text-xs font-semibold text-ulosRed">
-                      Estimasi {formatRupiah(item.estimate_total)}
-                    </p>
-                  </div>
-                  <label className="text-xs font-semibold text-charcoalToba">
-                    Status
-                    <select
-                      value={item.status}
-                      onChange={(event) => onStatusChange(item.id, event.target.value)}
-                      disabled={submitting}
-                      className="mt-1 block rounded-lg border border-gray-200 bg-white px-3 py-2"
-                      aria-label={`Status permintaan ${item.id}`}
-                    >
-                      {Object.entries(statuses).map(([value, label]) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      )}
-    </section>
-  )
-}
-
 export default function Admin() {
   const [user, setUser] = useState(null)
   const [authChecked, setAuthChecked] = useState(false)
@@ -237,6 +151,7 @@ export default function Admin() {
   const [imageFile, setImageFile] = useState(null)
   const [imagePreview, setImagePreview] = useState('')
   const [records, setRecords] = useState([])
+  const [orderActionCount, setOrderActionCount] = useState(0)
   const [loadingList, setLoadingList] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState({ type: '', message: '' })
@@ -269,17 +184,29 @@ export default function Admin() {
     return () => URL.revokeObjectURL(objectUrl)
   }, [imageFile])
 
-  async function fetchTableData(tableName) {
-    setLoadingList(true)
+  function countOrdersNeedingAction(rows) {
+    return (rows || []).filter((row) => {
+      const status = normalizeOrderStatus(row.status)
+      const paymentStatus = normalizePaymentStatus(row.payment_status, status)
+      return status === 'pending_approval' || (status === 'approved_unpaid' && paymentStatus === 'pending_verification')
+    }).length
+  }
+
+  async function fetchTableData(tableName, showLoading = true) {
+    if (showLoading) setLoadingList(true)
     try {
-      setRecords(tableName === 'requests'
-        ? await api.bookings.list()
-        : await api.catalog.list(tableName))
+      if (tableName === 'requests') {
+        const rows = await api.bookings.list()
+        setRecords(rows)
+        setOrderActionCount(countOrdersNeedingAction(rows))
+      } else {
+        setRecords(await api.catalog.list(tableName))
+      }
     } catch (error) {
-      setRecords([])
+      if (showLoading) setRecords([])
       setFeedback({ type: 'error', message: error.message })
     } finally {
-      setLoadingList(false)
+      if (showLoading) setLoadingList(false)
     }
   }
 
@@ -291,6 +218,34 @@ export default function Admin() {
   }, [activeTab])
 
   const isAdmin = user?.role === 'admin'
+
+  useEffect(() => {
+    if (!isAdmin) return undefined
+
+    let active = true
+    const syncActionBadge = async () => {
+      try {
+        const rows = await api.bookings.list()
+        if (!active) return
+        setOrderActionCount(countOrdersNeedingAction(rows))
+        if (activeTab === 'requests') setRecords(rows)
+      } catch {
+        // Abaikan error polling latar belakang
+      }
+    }
+
+    syncActionBadge()
+    const unsubscribe = api.bookings.subscribeToChanges(() => {
+      syncActionBadge()
+    })
+    const intervalId = window.setInterval(syncActionBadge, 15000)
+
+    return () => {
+      active = false
+      unsubscribe()
+      window.clearInterval(intervalId)
+    }
+  }, [isAdmin, activeTab])
 
   function handleFieldChange(field, value) {
     setForms((prev) => ({
@@ -502,12 +457,50 @@ export default function Admin() {
     setFeedback({ type: '', message: '' })
   }
 
-  async function handleBookingStatusChange(id, status) {
+  async function handleApproveOrder(id, payload) {
     setSubmitting(true)
+    setFeedback({ type: '', message: '' })
     try {
-      await api.bookings.updateStatus(id, status)
-      setFeedback({ type: 'success', message: `Status permintaan #${id} diperbarui.` })
-      await fetchTableData('requests')
+      await api.bookings.approve(id, payload)
+      setFeedback({
+        type: 'success',
+        message: `Pesanan #${id} disetujui! Portal pembayaran kini aktif di akun customer.`,
+      })
+      await fetchTableData('requests', false)
+    } catch (error) {
+      setFeedback({ type: 'error', message: error.message })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleRejectOrder(id, payload) {
+    setSubmitting(true)
+    setFeedback({ type: '', message: '' })
+    try {
+      await api.bookings.reject(id, payload)
+      setFeedback({
+        type: 'success',
+        message: `Pesanan #${id} ditolak.`,
+      })
+      await fetchTableData('requests', false)
+    } catch (error) {
+      setFeedback({ type: 'error', message: error.message })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleConfirmPaidOrder(id, payload) {
+    setSubmitting(true)
+    setFeedback({ type: '', message: '' })
+    try {
+      await api.bookings.confirmPaid(id, payload)
+      setFeedback({
+        type: 'success',
+        message: `Pembayaran pesanan #${id} dikonfirmasi lunas! E-Voucher QR Code customer kini aktif.`,
+      })
+      await fetchTableData('requests', false)
     } catch (error) {
       setFeedback({ type: 'error', message: error.message })
     } finally {
@@ -619,18 +612,30 @@ export default function Admin() {
               >
                 <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
+                {tab.id === 'requests' && orderActionCount > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                      active ? 'bg-goldToba text-charcoalToba' : 'bg-ulosRed text-white'
+                    }`}
+                  >
+                    {orderActionCount}
+                  </span>
+                )}
               </button>
             )
           })}
         </div>
 
         {activeTab === 'requests' ? (
-          <BookingRequests
+          <AdminOrdersPanel
             records={records}
             loading={loadingList}
             submitting={submitting}
             feedback={feedback}
-            onStatusChange={handleBookingStatusChange}
+            onRefresh={() => fetchTableData('requests')}
+            onApprove={handleApproveOrder}
+            onReject={handleRejectOrder}
+            onConfirmPaid={handleConfirmPaidOrder}
           />
         ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

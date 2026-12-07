@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LogOut, Menu, Shield, X } from 'lucide-react'
 import { api } from '../lib/api'
+import { normalizeOrderStatus, normalizePaymentStatus } from '../lib/paymentUtils'
 import Logo from './Logo'
 
 const navItems = [
@@ -18,16 +19,47 @@ export default function Navbar() {
   const navigate = useNavigate()
   const location = useLocation()
   const [user, setUser] = useState(null)
+  const [readyToPayCount, setReadyToPayCount] = useState(0)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [authError, setAuthError] = useState('')
 
   useEffect(() => {
     let active = true
+    let unsubscribeBookings = () => {}
+
+    const syncPendingPayments = async (currentUser) => {
+      if (!currentUser || currentUser.role === 'admin') {
+        if (active) setReadyToPayCount(0)
+        return
+      }
+      try {
+        const rows = await api.bookings.list()
+        if (!active) return
+        const count = rows.filter((row) => {
+          const status = normalizeOrderStatus(row.status)
+          const paymentStatus = normalizePaymentStatus(row.payment_status, status)
+          return status === 'approved_unpaid' && paymentStatus === 'unpaid'
+        }).length
+        setReadyToPayCount(count)
+      } catch {
+        // Abaikan jika tabel belum tersedia
+      }
+    }
+
     const refreshUser = () => api.auth.me()
       .then((currentUser) => {
         if (!active) return
         setUser(currentUser)
         setAuthError('')
+        unsubscribeBookings()
+        if (currentUser && currentUser.role !== 'admin') {
+          syncPendingPayments(currentUser)
+          unsubscribeBookings = api.bookings.subscribeToChanges(() => {
+            syncPendingPayments(currentUser)
+          }, currentUser.id)
+        } else {
+          setReadyToPayCount(0)
+        }
       })
       .catch((error) => {
         if (active) setAuthError(error.message)
@@ -37,6 +69,7 @@ export default function Navbar() {
     window.addEventListener('parapatgo:auth-changed', refreshUser)
     return () => {
       active = false
+      unsubscribeBookings()
       window.removeEventListener('parapatgo:auth-changed', refreshUser)
     }
   }, [])
@@ -98,9 +131,14 @@ export default function Navbar() {
               {!isAdmin && (
                 <Link
                   to="/pesanan"
-                  className="px-3 py-2 text-xs font-semibold text-charcoalToba hover:text-ulosRed"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-charcoalToba hover:text-ulosRed"
                 >
-                  Pesanan
+                  <span>Pesanan</span>
+                  {readyToPayCount > 0 && (
+                    <span className="rounded-full bg-ulosRed px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                      {readyToPayCount}
+                    </span>
+                  )}
                 </Link>
               )}
               {isAdmin && (
@@ -182,9 +220,14 @@ export default function Navbar() {
                   <Link
                     to="/pesanan"
                     onClick={() => setMobileOpen(false)}
-                    className="flex-1 rounded-lg border border-gray-200 py-2 px-3 text-center text-xs font-semibold text-charcoalToba"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 py-2 px-3 text-center text-xs font-semibold text-charcoalToba"
                   >
-                    Pesanan
+                    <span>Pesanan</span>
+                    {readyToPayCount > 0 && (
+                      <span className="rounded-full bg-ulosRed px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                        {readyToPayCount}
+                      </span>
+                    )}
                   </Link>
                 )}
                 {isAdmin && (

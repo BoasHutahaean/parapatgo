@@ -325,9 +325,18 @@ CREATE TABLE IF NOT EXISTS public.booking_requests (
   item_id bigint,
   item_name text NOT NULL,
   estimate_total numeric(12, 2) NOT NULL DEFAULT 0 CHECK (estimate_total >= 0),
+  final_total numeric(12, 2) CHECK (final_total IS NULL OR final_total >= 0),
   details jsonb NOT NULL DEFAULT '{}'::jsonb,
-  status text NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'confirmed', 'declined', 'cancelled')),
+  status text NOT NULL DEFAULT 'pending_approval'
+    CHECK (status IN ('pending_approval', 'approved_unpaid', 'paid', 'rejected', 'cancelled')),
+  payment_method text,
+  payment_channel text CHECK (payment_channel IS NULL OR payment_channel IN ('qris', 'ewallet', 'mbanking')),
+  payment_code text,
+  payment_status text NOT NULL DEFAULT 'unpaid'
+    CHECK (payment_status IN ('unpaid', 'pending_verification', 'paid')),
+  approved_at timestamptz,
+  paid_at timestamptz,
+  admin_note text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -335,11 +344,23 @@ CREATE INDEX IF NOT EXISTS booking_requests_user_created_idx
   ON public.booking_requests (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS booking_requests_status_created_idx
   ON public.booking_requests (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS booking_requests_payment_status_idx
+  ON public.booking_requests (payment_status, created_at DESC);
 
 ALTER TABLE public.booking_requests ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON public.booking_requests TO authenticated;
 REVOKE UPDATE ON public.booking_requests FROM PUBLIC, anon, authenticated;
-GRANT UPDATE (status) ON public.booking_requests TO authenticated;
+GRANT UPDATE (
+  status,
+  payment_method,
+  payment_channel,
+  payment_code,
+  payment_status,
+  approved_at,
+  paid_at,
+  admin_note,
+  final_total
+) ON public.booking_requests TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.booking_requests_id_seq TO authenticated;
 
 DO $$
@@ -366,7 +387,7 @@ BEGIN
     EXECUTE $policy$
       CREATE POLICY booking_requests_create_own_pending
         ON public.booking_requests FOR INSERT TO authenticated
-        WITH CHECK (user_id = auth.uid() AND status = 'pending')
+        WITH CHECK (user_id = auth.uid() AND status = 'pending_approval' AND payment_status = 'unpaid')
     $policy$;
   END IF;
 
@@ -393,8 +414,29 @@ BEGIN
     EXECUTE $policy$
       CREATE POLICY booking_requests_customer_cancel_pending
         ON public.booking_requests FOR UPDATE TO authenticated
-        USING (user_id = auth.uid() AND status = 'pending')
+        USING (user_id = auth.uid() AND status = 'pending_approval')
         WITH CHECK (user_id = auth.uid() AND status = 'cancelled')
+    $policy$;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'booking_requests'
+      AND policyname = 'booking_requests_customer_submit_payment'
+  ) THEN
+    EXECUTE $policy$
+      CREATE POLICY booking_requests_customer_submit_payment
+        ON public.booking_requests FOR UPDATE TO authenticated
+        USING (user_id = auth.uid() AND status = 'approved_unpaid')
+        WITH CHECK (
+          user_id = auth.uid()
+          AND status = 'approved_unpaid'
+          AND payment_status IN ('unpaid', 'pending_verification')
+          AND payment_channel IN ('qris', 'ewallet', 'mbanking')
+          AND nullif(btrim(payment_method), '') IS NOT NULL
+          AND nullif(btrim(payment_code), '') IS NOT NULL
+        )
     $policy$;
   END IF;
 END

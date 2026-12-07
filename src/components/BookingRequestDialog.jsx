@@ -96,7 +96,7 @@ export default function BookingRequestDialog({ item, kind, onClose }) {
         {success ? (
           <div>
             <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-              Permintaan disimpan dan menunggu konfirmasi admin. Estimasi bukan tagihan dan belum ada pembayaran.
+              Permintaan disimpan dan menunggu persetujuan admin. Setelah disetujui, portal pembayaran otomatis aktif di halaman Pesanan Saya.
             </p>
             <Link to="/pesanan" onClick={onClose} className="mt-4 inline-flex rounded-lg bg-ulosRed px-4 py-2.5 text-sm font-semibold text-white">
               Lihat status permintaan
@@ -214,7 +214,7 @@ export default function BookingRequestDialog({ item, kind, onClose }) {
             <div className="rounded-lg bg-warmGray p-4">
               <p className="text-xs text-gray-600">Estimasi harga</p>
               <p className="mt-1 font-heading text-lg font-extrabold text-ulosRed">{formatRupiah(estimate)}</p>
-              <p className="mt-1 text-[11px] text-gray-500">Harga dan ketersediaan dikonfirmasi admin. Tidak ada pembayaran online.</p>
+              <p className="mt-1 text-[11px] text-gray-500">Harga dan ketersediaan dikonfirmasi admin. Pembayaran dibuka otomatis setelah disetujui.</p>
             </div>
             <button type="submit" disabled={submitting} className="w-full rounded-lg bg-ulosRed px-4 py-3 text-sm font-semibold text-white hover:bg-deepMaroon disabled:opacity-60">
               {submitting ? 'Mengirim permintaan...' : 'Kirim permintaan'}

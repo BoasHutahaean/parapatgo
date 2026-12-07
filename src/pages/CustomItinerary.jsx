@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Bookmark, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BadgeCheck, Bookmark, CreditCard, Plus, QrCode, Trash2 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+import PaymentPortalModal from '../components/PaymentPortalModal'
+import EVoucherModal from '../components/EVoucherModal'
+import {
+  formatBookingCode,
+  getOrderTotal,
+  normalizeOrderStatus,
+  normalizePaymentStatus,
+  ORDER_STATUS_META,
+} from '../lib/paymentUtils'
 import {
   BOATS as FALLBACK_BOATS,
   DESTINATIONS as FALLBACK_DESTINATIONS,
@@ -195,10 +204,38 @@ export default function CustomItinerary() {
   const [activityError, setActivityError] = useState('')
   const [initialSaved] = useState(readSavedItineraries)
   const [savedItineraries, setSavedItineraries] = useState(initialSaved.itineraries)
+  const [itineraryOrders, setItineraryOrders] = useState([])
+  const [paymentModalOrder, setPaymentModalOrder] = useState(null)
+  const [voucherModalOrder, setVoucherModalOrder] = useState(null)
+  const autoOpenedOrderIdsRef = useRef(new Set())
   const [storageError, setStorageError] = useState(initialSaved.error)
   const [feedback, setFeedback] = useState(
     initialItemId ? 'Pilihan ditambahkan ke itinerary. Ketersediaan dan harga final perlu dikonfirmasi.' : ''
   )
+
+  const syncItineraryOrders = useCallback(async () => {
+    try {
+      const allBookings = await api.bookings.list()
+      const onlyItineraries = allBookings.filter((entry) => entry.kind === 'itinerary')
+      setItineraryOrders(onlyItineraries)
+
+      const newlyApproved = onlyItineraries.find((order) => {
+        const status = normalizeOrderStatus(order.status)
+        const paymentStatus = normalizePaymentStatus(order.payment_status, status)
+        return (
+          status === 'approved_unpaid' &&
+          paymentStatus === 'unpaid' &&
+          !autoOpenedOrderIdsRef.current.has(order.id)
+        )
+      })
+      if (newlyApproved) {
+        autoOpenedOrderIdsRef.current.add(newlyApproved.id)
+        setPaymentModalOrder((current) => current || newlyApproved)
+      }
+    } catch {
+      // Abaikan error refresh latar belakang
+    }
+  }, [])
 
   useEffect(() => {
     async function loadCatalogs() {
@@ -232,6 +269,7 @@ export default function CustomItinerary() {
               total: Number(itinerary.estimate_total || 0),
             }))
             setSavedItineraries([...accountItineraries, ...initialSaved.itineraries])
+            await syncItineraryOrders()
           } catch (error) {
             setStorageError(error.message)
           }
@@ -249,7 +287,19 @@ export default function CustomItinerary() {
     }
 
     loadCatalogs()
-  }, [initialSaved.itineraries])
+  }, [initialSaved.itineraries, syncItineraryOrders])
+
+  useEffect(() => {
+    if (!user?.id) return undefined
+    const unsubscribe = api.bookings.subscribeToChanges(() => {
+      syncItineraryOrders()
+    }, user.id)
+    const intervalId = window.setInterval(syncItineraryOrders, 12000)
+    return () => {
+      unsubscribe()
+      window.clearInterval(intervalId)
+    }
+  }, [user?.id, syncItineraryOrders])
 
   useEffect(() => {
     if (location.state?.boatBooking || location.state?.itineraryItem) {
@@ -825,6 +875,89 @@ export default function CustomItinerary() {
                 </p>
               )}
 
+              {user && itineraryOrders.length > 0 && (
+                <div className="border-t border-gray-100 pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-charcoalToba">Status Pesanan Itinerary</h2>
+                    <Link
+                      to="/pesanan"
+                      className="text-[11px] font-bold text-tobaTeal hover:underline"
+                    >
+                      Semua Pesanan →
+                    </Link>
+                  </div>
+                  <ul className="mt-2.5 space-y-2.5">
+                    {itineraryOrders.slice(0, 3).map((order) => {
+                      const status = normalizeOrderStatus(order.status)
+                      const paymentStatus = normalizePaymentStatus(order.payment_status, status)
+                      const statusMeta = ORDER_STATUS_META[status] || ORDER_STATUS_META.pending_approval
+                      return (
+                        <li
+                          key={order.id}
+                          className="rounded-xl border border-gray-200 bg-warmGray/60 p-3 space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-mono text-[10px] font-bold text-tobaTeal">
+                                {formatBookingCode(order)}
+                              </span>
+                              <p className="truncate text-xs font-bold text-charcoalToba">
+                                {order.item_name}
+                              </p>
+                              <p className="text-[11px] font-semibold text-ulosRed">
+                                {formatRupiah(getOrderTotal(order))}
+                              </p>
+                            </div>
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${statusMeta.badgeClass}`}>
+                              {statusMeta.shortLabel}
+                            </span>
+                          </div>
+
+                          {order.admin_note && (
+                            <p className="text-[11px] text-deepMaroon bg-creamToba/70 rounded px-2 py-1">
+                              Admin: {order.admin_note}
+                            </p>
+                          )}
+
+                          {status === 'approved_unpaid' && (
+                            <button
+                              type="button"
+                              onClick={() => setPaymentModalOrder(order)}
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-ulosRed px-3 py-2 text-xs font-bold text-white hover:bg-deepMaroon"
+                            >
+                              <CreditCard className="h-3.5 w-3.5 text-goldToba" />
+                              <span>
+                                {paymentStatus === 'pending_verification'
+                                  ? `Menunggu Verifikasi (${order.payment_method})`
+                                  : 'Pilih Metode Pembayaran'}
+                              </span>
+                            </button>
+                          )}
+
+                          {status === 'paid' && (
+                            <button
+                              type="button"
+                              onClick={() => setVoucherModalOrder(order)}
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-charcoalToba px-3 py-2 text-xs font-bold text-goldToba hover:bg-deepMaroon"
+                            >
+                              <QrCode className="h-3.5 w-3.5" />
+                              <span>Buka E-Voucher QR</span>
+                            </button>
+                          )}
+
+                          {status === 'pending_approval' && (
+                            <p className="flex items-center gap-1 text-[11px] text-gray-500">
+                              <BadgeCheck className="h-3.5 w-3.5 text-goldToba" />
+                              <span>Menunggu persetujuan admin untuk mengaktifkan pembayaran.</span>
+                            </p>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+
               <div className="border-t border-gray-100 pt-4">
                 <h2 className="text-sm font-bold text-charcoalToba">Itinerary Tersimpan</h2>
                 <p className="mb-3 mt-1 text-xs text-gray-500">
@@ -872,6 +1005,29 @@ export default function CustomItinerary() {
             </div>
           </aside>
         </div>
+      )}
+
+      {paymentModalOrder && (
+        <PaymentPortalModal
+          order={paymentModalOrder}
+          onClose={() => setPaymentModalOrder(null)}
+          onSubmitted={(updated) => {
+            setPaymentModalOrder(null)
+            setFeedback(
+              `Konfirmasi pembayaran via ${updated.payment_method} (${formatBookingCode(
+                updated
+              )}) terkirim. Menunggu verifikasi admin.`
+            )
+            syncItineraryOrders()
+          }}
+        />
+      )}
+
+      {voucherModalOrder && (
+        <EVoucherModal
+          order={voucherModalOrder}
+          onClose={() => setVoucherModalOrder(null)}
+        />
       )}
     </div>
   )
