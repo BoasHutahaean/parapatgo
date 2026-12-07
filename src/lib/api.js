@@ -460,21 +460,34 @@ export const api = {
       return data
     },
     subscribeToChanges: (onChange, userId = null) => {
+      const uniqueId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
       const channelName = userId
-        ? `booking-requests-user-${userId}`
-        : `booking-requests-all-${Date.now()}`
+        ? `booking-requests-user-${userId}-${uniqueId}`
+        : `booking-requests-all-${uniqueId}`
       const filterConfig = userId
         ? { event: '*', schema: 'public', table: 'booking_requests', filter: `user_id=eq.${userId}` }
         : { event: '*', schema: 'public', table: 'booking_requests' }
-      const channel = supabase
-        .channel(channelName)
-        .on('postgres_changes', filterConfig, (payload) => {
-          onChange(payload)
-        })
-        .subscribe()
 
-      return () => {
-        supabase.removeChannel(channel)
+      try {
+        const channel = supabase
+          .channel(channelName)
+          .on('postgres_changes', filterConfig, (payload) => {
+            onChange(payload)
+          })
+          .subscribe()
+
+        return () => {
+          try {
+            supabase.removeChannel(channel)
+          } catch {
+            // Abaikan error pembersihan channel
+          }
+        }
+      } catch (err) {
+        console.warn('Langganan realtime booking_requests tidak tersedia:', err)
+        return () => {}
       }
     },
   },
