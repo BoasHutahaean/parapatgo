@@ -11,11 +11,13 @@ import {
   Pencil,
   PlusCircle,
   ShieldAlert,
+  Table2,
   Trash2,
   Utensils,
 } from 'lucide-react'
 import { api } from '../lib/api'
 import AdminOrdersPanel from '../components/AdminOrdersPanel'
+import AdminRecapTable from '../components/AdminRecapTable'
 import { normalizeOrderStatus, normalizePaymentStatus } from '../lib/paymentUtils'
 
 const TABS = [
@@ -25,6 +27,7 @@ const TABS = [
   { id: 'boats', label: 'Sewa Kapal', icon: Anchor },
   { id: 'tour_packages', label: 'Paket Wisata', icon: Package },
   { id: 'requests', label: 'Pesanan Masuk', icon: ClipboardList },
+  { id: 'recap', label: 'Tabel Rekap', icon: Table2 },
 ]
 
 const INITIAL_FORMS = {
@@ -152,6 +155,8 @@ export default function Admin() {
   const [imagePreview, setImagePreview] = useState('')
   const [records, setRecords] = useState([])
   const [orderActionCount, setOrderActionCount] = useState(0)
+  const [liveNotice, setLiveNotice] = useState('')
+  const [lastSyncedAt, setLastSyncedAt] = useState('')
   const [loadingList, setLoadingList] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState({ type: '', message: '' })
@@ -195,10 +200,11 @@ export default function Admin() {
   async function fetchTableData(tableName, showLoading = true) {
     if (showLoading) setLoadingList(true)
     try {
-      if (tableName === 'requests') {
+      if (tableName === 'requests' || tableName === 'recap') {
         const rows = await api.bookings.list()
         setRecords(rows)
         setOrderActionCount(countOrdersNeedingAction(rows))
+        setLastSyncedAt(new Date().toISOString())
       } else {
         setRecords(await api.catalog.list(tableName))
       }
@@ -223,27 +229,46 @@ export default function Admin() {
     if (!isAdmin) return undefined
 
     let active = true
-    const syncActionBadge = async () => {
+    let noticeTimerId = null
+    const syncActionBadge = async (payload = null) => {
       try {
         const rows = await api.bookings.list()
         if (!active) return
         setOrderActionCount(countOrdersNeedingAction(rows))
-        if (activeTab === 'requests') setRecords(rows)
+        setLastSyncedAt(new Date().toISOString())
+        if (activeTab === 'requests' || activeTab === 'recap') {
+          setRecords(rows)
+        }
+        if (payload?.eventType) {
+          const orderId = payload.new?.id || payload.old?.id
+          const prefix = orderId ? `#${orderId} ` : ''
+          const noticeText = payload.eventType === 'INSERT'
+            ? `Pesanan baru ${prefix}masuk secara live!`
+            : payload.eventType === 'DELETE'
+              ? `Data pesanan ${prefix}dihapus.`
+              : `Data pesanan ${prefix}diperbarui secara live.`
+          setLiveNotice(noticeText)
+          if (noticeTimerId) window.clearTimeout(noticeTimerId)
+          noticeTimerId = window.setTimeout(() => {
+            if (active) setLiveNotice('')
+          }, 6000)
+        }
       } catch {
         // Abaikan error polling latar belakang
       }
     }
 
     syncActionBadge()
-    const unsubscribe = api.bookings.subscribeToChanges(() => {
-      syncActionBadge()
+    const unsubscribe = api.bookings.subscribeToChanges((payload) => {
+      syncActionBadge(payload)
     })
-    const intervalId = window.setInterval(syncActionBadge, 15000)
+    const intervalId = window.setInterval(() => syncActionBadge(), 15000)
 
     return () => {
       active = false
       unsubscribe()
       window.clearInterval(intervalId)
+      if (noticeTimerId) window.clearTimeout(noticeTimerId)
     }
   }, [isAdmin, activeTab])
 
@@ -500,7 +525,38 @@ export default function Admin() {
         type: 'success',
         message: `Pembayaran pesanan #${id} dikonfirmasi lunas! E-Voucher QR Code customer kini aktif.`,
       })
-      await fetchTableData('requests', false)
+      await fetchTableData(activeTab === 'recap' ? 'recap' : 'requests', false)
+    } catch (error) {
+      setFeedback({ type: 'error', message: error.message })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleDirectRecapStatusChange(id, nextStatus) {
+    setSubmitting(true)
+    setFeedback({ type: '', message: '' })
+    try {
+      if (nextStatus === 'approved_unpaid') {
+        await api.bookings.approve(id, {})
+        setFeedback({
+          type: 'success',
+          message: `Pesanan #${id} disetujui! Portal pembayaran aktif di akun customer.`,
+        })
+      } else if (nextStatus === 'paid') {
+        await api.bookings.confirmPaid(id, {})
+        setFeedback({
+          type: 'success',
+          message: `Pembayaran pesanan #${id} dikonfirmasi lunas!`,
+        })
+      } else if (nextStatus === 'rejected') {
+        await api.bookings.reject(id, {})
+        setFeedback({ type: 'success', message: `Pesanan #${id} ditolak.` })
+      } else {
+        await api.bookings.updateStatus(id, nextStatus)
+        setFeedback({ type: 'success', message: `Status pesanan #${id} diperbarui.` })
+      }
+      await fetchTableData('recap', false)
     } catch (error) {
       setFeedback({ type: 'error', message: error.message })
     } finally {
@@ -636,6 +692,17 @@ export default function Admin() {
             onApprove={handleApproveOrder}
             onReject={handleRejectOrder}
             onConfirmPaid={handleConfirmPaidOrder}
+          />
+        ) : activeTab === 'recap' ? (
+          <AdminRecapTable
+            records={records}
+            loading={loadingList}
+            submitting={submitting}
+            feedback={feedback}
+            liveNotice={liveNotice}
+            lastSyncedAt={lastSyncedAt}
+            onRefresh={() => fetchTableData('recap')}
+            onDirectStatusChange={handleDirectRecapStatusChange}
           />
         ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
