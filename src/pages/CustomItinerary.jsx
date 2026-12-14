@@ -533,16 +533,16 @@ export default function CustomItinerary() {
   }
 
   return (
-    <div>
-      <div className="itinerary-hero bg-lakeBlue text-white py-10">
+    <div className="overflow-x-hidden">
+      <div className="itinerary-hero bg-lakeBlue text-white py-8 sm:py-10">
         <div className="itinerary-container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <span className="text-[11px] font-bold tracking-widest uppercase text-goldToba">
             CUSTOM ITINERARY
           </span>
-          <h1 className="font-heading text-3xl font-extrabold mt-1">
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1 leading-tight break-words">
             Rancang Perjalanan Toba Anda
           </h1>
-          <p className="text-sm text-teal-100 mt-1">
+          <p className="text-xs sm:text-sm text-teal-100 mt-1.5 leading-relaxed">
             Tambahkan destinasi, hotel, kapal, dan kuliner per hari. Buat draf itinerary, lalu hubungi kami untuk konfirmasi.
           </p>
         </div>
@@ -553,18 +553,18 @@ export default function CustomItinerary() {
           Memuat katalog itinerary...
         </div>
       ) : (
-        <div className="itinerary-container itinerary-builder max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="itinerary-container itinerary-builder max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
           {catalogError && (
-            <p className="lg:col-span-12 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+            <p className="min-w-0 lg:col-span-12 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm leading-relaxed break-words text-amber-900" role="status">
               {catalogError}
             </p>
           )}
-          <div className="itinerary-panels lg:col-span-8 space-y-6">
+          <div className="itinerary-panels min-w-0 lg:col-span-8 space-y-5 sm:space-y-6">
             <div
-              className="itinerary-panel itinerary-trip-details bg-white p-5 rounded-xl border border-gray-200 grid grid-cols-1 md:grid-cols-3 gap-3"
+              className="itinerary-panel itinerary-trip-details bg-white p-4 sm:p-5 rounded-xl border border-gray-200 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-4"
             >
-              <div>
-                <label htmlFor="itinerary-title" className="mb-1 block text-xs font-semibold text-gray-600">
+              <div className="min-w-0 sm:col-span-2 md:col-span-1">
+                <label htmlFor="itinerary-title" className="mb-1.5 block text-xs font-semibold text-gray-600">
                   Judul
                 </label>
                 <input
@@ -572,12 +572,12 @@ export default function CustomItinerary() {
                   type="text"
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="min-h-11 w-full min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm"
                   required
                 />
               </div>
-              <div>
-                <label htmlFor="itinerary-start-date" className="mb-1 block text-xs font-semibold text-gray-600">
+              <div className="min-w-0">
+                <label htmlFor="itinerary-start-date" className="mb-1.5 block text-xs font-semibold text-gray-600">
                   Tanggal mulai
                 </label>
                 <input
@@ -585,12 +585,12 @@ export default function CustomItinerary() {
                   type="date"
                   value={startDate}
                   onChange={(event) => setStartDate(event.target.value)}
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="min-h-11 w-full min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm"
                   required
                 />
               </div>
-              <div>
-                <label htmlFor="itinerary-people" className="mb-1 block text-xs font-semibold text-gray-600">
+              <div className="min-w-0">
+                <label htmlFor="itinerary-people" className="mb-1.5 block text-xs font-semibold text-gray-600">
                   Jumlah orang
                 </label>
                 <input
@@ -599,7 +599,7 @@ export default function CustomItinerary() {
                   min="1"
                   value={people}
                   onChange={(event) => setPeople(event.target.value)}
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="min-h-11 w-full min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm"
                   required
                 />
               </div>
@@ -607,17 +607,17 @@ export default function CustomItinerary() {
 
             <form
               onSubmit={addActivity}
-              className="itinerary-panel itinerary-activity-form bg-white p-5 rounded-xl border border-gray-200 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+              className="itinerary-panel itinerary-activity-form bg-white p-4 sm:p-5 rounded-xl border border-gray-200 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3.5 sm:gap-4 items-end"
             >
-              <div className="md:col-span-2">
-                <label htmlFor="activity-day" className="mb-1 block text-xs font-semibold text-gray-600">
+              <div className="min-w-0 md:col-span-2">
+                <label htmlFor="activity-day" className="mb-1.5 block text-xs font-semibold text-gray-600">
                   Hari
                 </label>
                 <select
                   id="activity-day"
                   value={activityDayId}
                   onChange={(event) => setActivityDayId(event.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
+                  className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
                 >
                   {days.map((day, index) => (
                     <option key={day.id} value={day.id}>
@@ -626,8 +626,8 @@ export default function CustomItinerary() {
                   ))}
                 </select>
               </div>
-              <div className="md:col-span-3">
-                <label htmlFor="activity-type" className="mb-1 block text-xs font-semibold text-gray-600">
+              <div className="min-w-0 md:col-span-3">
+                <label htmlFor="activity-type" className="mb-1.5 block text-xs font-semibold text-gray-600">
                   Jenis
                 </label>
                 <select
@@ -637,7 +637,7 @@ export default function CustomItinerary() {
                     setActivityType(event.target.value)
                     setActivityItemId('')
                   }}
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
+                  className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
                 >
                   {ACTIVITY_TYPES.map((type) => (
                     <option key={type.value} value={type.value}>
@@ -646,15 +646,15 @@ export default function CustomItinerary() {
                   ))}
                 </select>
               </div>
-              <div className="md:col-span-3">
-                <label htmlFor="activity-item" className="mb-1 block text-xs font-semibold text-gray-600">
+              <div className="min-w-0 sm:col-span-2 md:col-span-3">
+                <label htmlFor="activity-item" className="mb-1.5 block text-xs font-semibold text-gray-600">
                   Pilih
                 </label>
                 <select
                   id="activity-item"
                   value={selectedActivityItemId}
                   onChange={(event) => setActivityItemId(event.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
+                  className="min-h-11 w-full min-w-0 max-w-full truncate rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
                   required
                 >
                   <option value="" disabled>
@@ -667,8 +667,8 @@ export default function CustomItinerary() {
                   ))}
                 </select>
               </div>
-              <div className="md:col-span-2">
-                <label htmlFor="activity-time" className="mb-1 block text-xs font-semibold text-gray-600">
+              <div className="min-w-0 md:col-span-2">
+                <label htmlFor="activity-time" className="mb-1.5 block text-xs font-semibold text-gray-600">
                   Jam
                 </label>
                 <input
@@ -676,22 +676,22 @@ export default function CustomItinerary() {
                   type="time"
                   value={activityTime}
                   onChange={(event) => setActivityTime(event.target.value)}
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="min-h-11 w-full min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm"
                   required
                 />
               </div>
-              <div className="md:col-span-2">
+              <div className="min-w-0 sm:col-span-2 md:col-span-2">
                 <button
                   type="submit"
                   disabled={!activityChoices.length}
-                  className="inline-flex min-h-10 w-full items-center justify-center gap-1 rounded-lg bg-ulosRed px-3 py-2 text-sm font-semibold text-white transition hover:bg-deepMaroon active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-ulosRed px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-deepMaroon active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Tambah
                 </button>
               </div>
               {activityError && (
-                <p className="md:col-span-12 text-xs text-red-700" role="alert">
+                <p className="min-w-0 sm:col-span-2 md:col-span-12 text-xs leading-snug break-words text-red-700" role="alert">
                   {activityError}
                 </p>
               )}
@@ -704,13 +704,13 @@ export default function CustomItinerary() {
               return (
                 <section
                   key={day.id}
-                  className="itinerary-panel itinerary-day bg-white p-5 rounded-xl border border-gray-200"
+                  className="itinerary-panel itinerary-day min-w-0 bg-white p-4 sm:p-5 rounded-xl border border-gray-200"
                   aria-labelledby={`itinerary-day-${day.id}`}
                 >
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <h2
                       id={`itinerary-day-${day.id}`}
-                      className="inline-flex rounded-md bg-ulosRed px-3 py-1 text-xs font-bold text-white"
+                      className="inline-flex max-w-full flex-wrap items-center rounded-md bg-ulosRed px-3 py-1 text-xs font-bold leading-snug break-words text-white"
                     >
                       Hari {index + 1} · {date || 'Pilih tanggal mulai'}
                     </h2>
@@ -718,7 +718,7 @@ export default function CustomItinerary() {
                       <button
                         type="button"
                         onClick={() => removeDay(day.id)}
-                        className="min-h-10 rounded px-2 text-xs font-medium text-ulosRed underline underline-offset-2 hover:text-deepMaroon active:opacity-70"
+                        className="min-h-10 shrink-0 rounded px-2 text-xs font-medium text-ulosRed underline underline-offset-2 hover:text-deepMaroon active:opacity-70"
                       >
                         Hapus hari
                       </button>
@@ -740,9 +740,9 @@ export default function CustomItinerary() {
                         return (
                           <li
                             key={activity.id}
-                            className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 py-3.5 first:pt-0 last:pb-0"
                           >
-                            <div className="flex min-w-0 flex-1 items-center gap-3">
+                            <div className="flex min-w-0 flex-1 items-start sm:items-center gap-3">
                               {choice?.image && (
                                 <img
                                   src={choice.image}
@@ -753,11 +753,11 @@ export default function CustomItinerary() {
                                   className="h-14 w-14 shrink-0 rounded-md object-cover"
                                 />
                               )}
-                              <div className="min-w-0">
-                                <p className="text-sm font-semibold text-charcoalToba">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-semibold leading-snug break-words text-charcoalToba">
                                   {activity.time} · {typeLabel}: {choice?.name || 'Pilihan tidak tersedia'}
                                 </p>
-                                <p className="mt-0.5 text-xs text-gray-500">
+                                <p className="mt-1 text-xs leading-snug break-words text-gray-500">
                                   {choice?.detail || 'Item katalog sudah tidak tersedia'}
                                 </p>
                               </div>
@@ -766,9 +766,9 @@ export default function CustomItinerary() {
                               type="button"
                               onClick={() => removeActivity(activity.id)}
                               aria-label={`Hapus ${typeLabel}: ${choice?.name || 'aktivitas'}`}
-                              className="inline-flex min-h-10 items-center gap-1 rounded px-2 text-xs text-gray-600 hover:bg-gray-100 hover:text-ulosRed active:opacity-70"
+                              className="inline-flex min-h-10 self-end sm:self-center shrink-0 items-center gap-1 rounded px-2.5 text-xs text-gray-600 hover:bg-gray-100 hover:text-ulosRed active:opacity-70"
                             >
-                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                               Hapus
                             </button>
                           </li>
@@ -776,7 +776,7 @@ export default function CustomItinerary() {
                       })}
                     </ul>
                   ) : (
-                    <p className="text-xs text-gray-500">Belum ada aktivitas pada hari ini.</p>
+                    <p className="text-xs leading-relaxed text-gray-500">Belum ada aktivitas pada hari ini.</p>
                   )}
                 </section>
               )
@@ -785,52 +785,52 @@ export default function CustomItinerary() {
             <button
               type="button"
               onClick={addDay}
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-charcoalToba transition hover:border-ulosRed hover:text-ulosRed active:bg-warmGray"
+              className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-charcoalToba transition hover:border-ulosRed hover:text-ulosRed active:bg-warmGray"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               Tambah Hari
             </button>
           </div>
 
-          <aside className="lg:col-span-4">
-            <div className="itinerary-summary-panel bg-white p-6 rounded-2xl border border-gray-200 shadow-sm sticky top-20 space-y-4">
+          <aside className="min-w-0 lg:col-span-4">
+            <div className="itinerary-summary-panel min-w-0 bg-white p-4 sm:p-6 rounded-2xl border border-gray-200 shadow-sm lg:sticky lg:top-20 space-y-4">
               <div className="itinerary-summary-heading text-charcoalToba">
                 <h2 className="text-base font-bold">Estimasi Biaya</h2>
               </div>
 
               <div className="border-b border-gray-100 pb-4">
-                <p className="itinerary-total-price font-heading text-3xl font-extrabold text-ulosRed">
+                <p className="itinerary-total-price font-heading text-2xl sm:text-3xl font-extrabold break-words text-ulosRed">
                   {formatRupiah(summary.total)}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-gray-600">
+                <p className="mt-1.5 text-xs leading-relaxed break-words text-gray-600">
                   {Math.max(1, Number(people) || 1)} orang · {days.length} hari · Harga indikatif, belum termasuk transportasi di luar pilihan. Kuliner Rp50.000/orang per kunjungan.
                 </p>
               </div>
 
-              <div className="rounded-lg border border-goldToba/50 bg-creamToba px-3 py-2.5 text-xs leading-relaxed text-deepMaroon">
+              <div className="rounded-lg border border-goldToba/50 bg-creamToba px-3 py-2.5 text-xs leading-relaxed break-words text-deepMaroon">
                 Harga bersifat <strong>indikatif (referensi)</strong>, bukan tarif pasti atau ketersediaan langsung. Harga final dikonfirmasi mitra.
               </div>
 
               <div className="space-y-2 border-b border-gray-100 pb-4 text-xs">
-                <div className="flex justify-between gap-3 text-gray-600">
-                  <span>Hotel (per malam)</span>
-                  <span>{formatRupiah(summary.hotel)}</span>
+                <div className="flex items-baseline justify-between gap-3 text-gray-600 min-w-0">
+                  <span className="min-w-0 break-words">Hotel (per malam)</span>
+                  <span className="shrink-0">{formatRupiah(summary.hotel)}</span>
                 </div>
-                <div className="flex justify-between gap-3 text-gray-600">
-                  <span>Destinasi (per orang)</span>
-                  <span>{formatRupiah(summary.destination)}</span>
+                <div className="flex items-baseline justify-between gap-3 text-gray-600 min-w-0">
+                  <span className="min-w-0 break-words">Destinasi (per orang)</span>
+                  <span className="shrink-0">{formatRupiah(summary.destination)}</span>
                 </div>
-                <div className="flex justify-between gap-3 text-gray-600">
-                  <span>Kapal (per trip)</span>
-                  <span>{formatRupiah(summary.boat)}</span>
+                <div className="flex items-baseline justify-between gap-3 text-gray-600 min-w-0">
+                  <span className="min-w-0 break-words">Kapal (per trip)</span>
+                  <span className="shrink-0">{formatRupiah(summary.boat)}</span>
                 </div>
-                <div className="flex justify-between gap-3 text-gray-600">
-                  <span>Kuliner</span>
-                  <span>{formatRupiah(summary.culinary)}</span>
+                <div className="flex items-baseline justify-between gap-3 text-gray-600 min-w-0">
+                  <span className="min-w-0 break-words">Kuliner</span>
+                  <span className="shrink-0">{formatRupiah(summary.culinary)}</span>
                 </div>
-                <div className="flex items-baseline justify-between gap-3 pt-2">
+                <div className="flex items-baseline justify-between gap-3 pt-2 min-w-0">
                   <span className="text-sm font-bold text-charcoalToba">Total Estimasi</span>
-                  <span className="font-heading text-lg font-extrabold text-ulosRed">
+                  <span className="shrink-0 font-heading text-lg font-extrabold text-ulosRed">
                     {formatRupiah(summary.total)}
                   </span>
                 </div>
@@ -842,7 +842,7 @@ export default function CustomItinerary() {
                 disabled={savingItinerary}
                 className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-charcoalToba transition hover:border-tobaTeal hover:text-tobaTeal active:bg-warmGray"
               >
-                <Bookmark className="h-4 w-4" aria-hidden="true" />
+                <Bookmark className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {savingItinerary ? 'Menyimpan...' : user ? 'Simpan ke Akun' : 'Simpan Draf'}
               </button>
               <button
@@ -855,12 +855,12 @@ export default function CustomItinerary() {
               </button>
 
               {feedback && (
-                <p className="text-xs text-tobaTeal" role="status">
+                <p className="text-xs leading-snug break-words text-tobaTeal" role="status">
                   {feedback}
                 </p>
               )}
               {bookingError && (
-                <div className="text-xs text-red-700" role="alert">
+                <div className="text-xs leading-snug break-words text-red-700" role="alert">
                   <p>{bookingError.message}</p>
                   {bookingError.status === 401 && (
                     <Link to="/login" className="mt-1 inline-block font-semibold underline">
@@ -870,18 +870,18 @@ export default function CustomItinerary() {
                 </div>
               )}
               {storageError && (
-                <p className="text-xs text-red-700" role="alert">
+                <p className="text-xs leading-snug break-words text-red-700" role="alert">
                   {storageError}
                 </p>
               )}
 
               {user && itineraryOrders.length > 0 && (
                 <div className="border-t border-gray-100 pt-4">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-bold text-charcoalToba">Status Pesanan Itinerary</h2>
                     <Link
                       to="/pesanan"
-                      className="text-[11px] font-bold text-tobaTeal hover:underline"
+                      className="text-[11px] font-bold text-tobaTeal hover:underline shrink-0"
                     >
                       Semua Pesanan →
                     </Link>
@@ -896,12 +896,12 @@ export default function CustomItinerary() {
                           key={order.id}
                           className="rounded-xl border border-gray-200 bg-warmGray/60 p-3 space-y-2"
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
                               <span className="font-mono text-[10px] font-bold text-tobaTeal">
                                 {formatBookingCode(order)}
                               </span>
-                              <p className="truncate text-xs font-bold text-charcoalToba">
+                              <p className="text-xs font-bold leading-snug break-words text-charcoalToba">
                                 {order.item_name}
                               </p>
                               <p className="text-[11px] font-semibold text-ulosRed">
@@ -914,7 +914,7 @@ export default function CustomItinerary() {
                           </div>
 
                           {order.admin_note && (
-                            <p className="text-[11px] text-deepMaroon bg-creamToba/70 rounded px-2 py-1">
+                            <p className="text-[11px] leading-snug break-words text-deepMaroon bg-creamToba/70 rounded px-2 py-1">
                               Admin: {order.admin_note}
                             </p>
                           )}
@@ -923,10 +923,10 @@ export default function CustomItinerary() {
                             <button
                               type="button"
                               onClick={() => setPaymentModalOrder(order)}
-                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-ulosRed px-3 py-2 text-xs font-bold text-white hover:bg-deepMaroon"
+                              className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-ulosRed px-3 py-2 text-xs font-bold text-white hover:bg-deepMaroon"
                             >
-                              <CreditCard className="h-3.5 w-3.5 text-goldToba" />
-                              <span>
+                              <CreditCard className="h-3.5 w-3.5 shrink-0 text-goldToba" />
+                              <span className="break-words">
                                 {paymentStatus === 'pending_verification'
                                   ? `Menunggu Verifikasi (${order.payment_method})`
                                   : 'Pilih Metode Pembayaran'}
@@ -938,16 +938,16 @@ export default function CustomItinerary() {
                             <button
                               type="button"
                               onClick={() => setVoucherModalOrder(order)}
-                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-charcoalToba px-3 py-2 text-xs font-bold text-goldToba hover:bg-deepMaroon"
+                              className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-charcoalToba px-3 py-2 text-xs font-bold text-goldToba hover:bg-deepMaroon"
                             >
-                              <QrCode className="h-3.5 w-3.5" />
+                              <QrCode className="h-3.5 w-3.5 shrink-0" />
                               <span>Buka E-Voucher QR</span>
                             </button>
                           )}
 
                           {status === 'pending_approval' && (
-                            <p className="flex items-center gap-1 text-[11px] text-gray-500">
-                              <BadgeCheck className="h-3.5 w-3.5 text-goldToba" />
+                            <p className="flex items-start gap-1.5 text-[11px] leading-snug text-gray-500">
+                              <BadgeCheck className="h-3.5 w-3.5 shrink-0 mt-0.5 text-goldToba" />
                               <span>Menunggu persetujuan admin untuk mengaktifkan pembayaran.</span>
                             </p>
                           )}
@@ -960,31 +960,31 @@ export default function CustomItinerary() {
 
               <div className="border-t border-gray-100 pt-4">
                 <h2 className="text-sm font-bold text-charcoalToba">Itinerary Tersimpan</h2>
-                <p className="mb-3 mt-1 text-xs text-gray-500">
+                <p className="mb-3 mt-1 text-xs leading-snug text-gray-500">
                   Draf bisa tersimpan lokal; itinerary akun tersimpan di database.
                 </p>
                 {savedItineraries.length === 0 ? (
                   <p className="text-xs text-gray-500">Belum ada itinerary tersimpan di browser ini.</p>
                 ) : (
-                  <ul className="space-y-2">
+                  <ul className="space-y-2.5">
                     {savedItineraries.map((itinerary) => (
                       <li
                         key={itinerary.id}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 p-3"
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 rounded-lg border border-gray-200 p-3"
                       >
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-charcoalToba">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold leading-snug break-words text-charcoalToba">
                             {itinerary.title}
                           </p>
-                          <p className="mt-1 text-[11px] text-gray-500">
+                          <p className="mt-1 text-[11px] leading-snug break-words text-gray-500">
                             {itinerary.days.length} hari · {formatRupiah(itinerary.total)} · {itinerary.serverId ? 'Akun' : 'Draf lokal'}
                           </p>
                         </div>
-                        <div className="flex shrink-0 gap-1">
+                        <div className="flex shrink-0 justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => loadItinerary(itinerary)}
-                            className="min-h-10 rounded px-2 text-xs font-semibold text-tobaTeal hover:bg-teal-50 active:opacity-70"
+                            className="min-h-10 rounded px-2.5 text-xs font-semibold text-tobaTeal hover:bg-teal-50 active:opacity-70"
                           >
                             Buka
                           </button>
@@ -992,7 +992,7 @@ export default function CustomItinerary() {
                             type="button"
                             onClick={() => deleteSavedItinerary(itinerary)}
                             aria-label={`Hapus itinerary ${itinerary.title}`}
-                            className="min-h-10 rounded px-2 text-xs text-gray-600 hover:bg-gray-100 hover:text-ulosRed active:opacity-70"
+                            className="min-h-10 rounded px-2.5 text-xs text-gray-600 hover:bg-gray-100 hover:text-ulosRed active:opacity-70"
                           >
                             Hapus
                           </button>

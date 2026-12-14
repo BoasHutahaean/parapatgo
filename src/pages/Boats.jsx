@@ -76,24 +76,24 @@ export default function Boats() {
   return (
     <div>
       {/* Header */}
-      <div className="bg-lakeBlue text-white py-10">
+      <div className="bg-lakeBlue text-white py-8 sm:py-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <span className="text-[11px] font-bold tracking-widest uppercase text-creamToba">
             SEWA KAPAL
           </span>
-          <h1 className="font-heading text-3xl font-extrabold mt-1">
-            Kapal Wisata & Charter Danau Toba
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mt-1 leading-tight break-words">
+            Kapal Wisata &amp; Charter Danau Toba
           </h1>
-          <p className="text-sm text-teal-100 mt-1">
-            Klik kartu kapal untuk rincian rute, fasilitas, operator & pemesanan.
+          <p className="text-xs sm:text-sm text-teal-100 mt-1.5 leading-relaxed">
+            Klik kartu kapal untuk rincian rute, fasilitas, operator &amp; pemesanan.
           </p>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-creamToba border border-goldToba/50 rounded-lg px-4 py-3 text-sm text-deepMaroon mb-6 flex items-start gap-2">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div className="bg-creamToba border border-goldToba/50 rounded-xl px-3.5 py-3 text-xs sm:text-sm leading-relaxed text-deepMaroon mb-6 flex items-start gap-2.5">
           <LifeBuoy aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>
+          <span className="min-w-0 break-words">
             Tarif yang tercantum merupakan estimasi per trip. Harga akhir dan ketersediaan perlu dikonfirmasi sebelum pemesanan.
           </span>
         </div>
@@ -103,14 +103,14 @@ export default function Boats() {
             Belum ada kapal untuk ditampilkan.
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-4 sm:space-y-5">
             {boats.map((boat) => (
               <article
                 key={boat.id}
                 onClick={() => setDetailBoat(boat)}
                 className="cursor-pointer bg-white border border-gray-200 rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-[17rem_minmax(0,1fr)_13rem] hover:shadow-md transition group"
               >
-                <div className="relative h-56 md:h-full min-h-56 overflow-hidden">
+                <div className="relative h-48 sm:h-56 md:h-full md:min-h-56 overflow-hidden">
                   <img
                     src={getProductImage(boat, 'boat')}
                     alt={boat.name}
@@ -118,59 +118,61 @@ export default function Boats() {
                   />
                 </div>
 
-                <div className="p-5">
-                  <p className="text-xs font-semibold text-lakeBlue">
+                <div className="min-w-0 p-4 sm:p-5">
+                  <p className="text-xs font-semibold text-lakeBlue leading-snug break-words">
                     {boat.route || boat.boat_type || 'Kapal Wisata Danau'}
                   </p>
-                  <h2 className="mt-1 text-xl font-bold text-charcoalToba group-hover:text-ulosRed transition">
+                  <h2 className="mt-1 text-lg sm:text-xl font-bold leading-snug break-words text-charcoalToba group-hover:text-ulosRed transition">
                     {boat.name}
                   </h2>
 
-                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
+                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs sm:text-sm text-gray-600">
                     {(boat.departure_port || boat.operator) && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <MapPin aria-hidden="true" className="h-4 w-4 text-lakeBlue" />
-                        {boat.departure_port || boat.operator}
+                      <span className="inline-flex min-w-0 items-center gap-1.5 break-words">
+                        <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-lakeBlue" />
+                        <span className="break-words">{boat.departure_port || boat.operator}</span>
                       </span>
                     )}
                     {(boat.hours || boat.duration_label) && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock3 aria-hidden="true" className="h-4 w-4 text-lakeBlue" />
-                        {boat.hours || boat.duration_label}
+                      <span className="inline-flex min-w-0 items-center gap-1.5 break-words">
+                        <Clock3 aria-hidden="true" className="h-4 w-4 shrink-0 text-lakeBlue" />
+                        <span className="break-words">{boat.hours || boat.duration_label}</span>
                       </span>
                     )}
                     {boat.capacity && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Users aria-hidden="true" className="h-4 w-4 text-ulosRed" />
-                        {boat.capacity}
+                      <span className="inline-flex min-w-0 items-center gap-1.5 break-words">
+                        <Users aria-hidden="true" className="h-4 w-4 shrink-0 text-ulosRed" />
+                        <span className="break-words">{boat.capacity}</span>
                       </span>
                     )}
                   </div>
 
                   {(boat.desc || boat.description) && (
-                    <p className="mt-3 text-sm leading-6 text-gray-600 line-clamp-2">
+                    <p className="mt-3 text-xs sm:text-sm leading-relaxed text-gray-600 line-clamp-2 break-words">
                       {boat.desc || boat.description}
                     </p>
                   )}
                 </div>
 
-                <div className="border-t md:border-t-0 md:border-l border-gray-200 bg-warmGray/70 p-5 flex flex-col justify-center">
-                  <div className="text-sm text-gray-600">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Anchor aria-hidden="true" className="h-4 w-4 text-tobaTeal" />
-                      Estimasi tarif
-                    </span>
+                <div className="min-w-0 border-t md:border-t-0 md:border-l border-gray-200 bg-warmGray/70 p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between md:flex-col md:items-stretch md:justify-center">
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm text-gray-600">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Anchor aria-hidden="true" className="h-4 w-4 shrink-0 text-tobaTeal" />
+                        Estimasi tarif
+                      </span>
+                    </div>
+                    <p className="mt-1 font-heading text-lg font-extrabold text-ulosRed break-words">
+                      {formatRupiah(boat.price ?? boat.price_per_trip)}
+                    </p>
                   </div>
-                  <p className="mt-1 font-heading text-lg font-extrabold text-ulosRed">
-                    {formatRupiah(boat.price ?? boat.price_per_trip)}
-                  </p>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation()
                       setDetailBoat(boat)
                     }}
-                    className="mt-4 min-h-10 cursor-pointer rounded-lg bg-ulosRed px-4 py-2.5 text-xs font-semibold text-white hover:bg-deepMaroon transition"
+                    className="w-full sm:w-auto md:w-full min-h-11 cursor-pointer rounded-lg bg-ulosRed px-4 py-2.5 text-xs font-semibold text-white hover:bg-deepMaroon transition"
                   >
                     Lihat Rincian &amp; Pesan
                   </button>
@@ -196,7 +198,7 @@ export default function Boats() {
       {/* Booking Form Modal */}
       {bookingBoat && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 px-3 py-4 sm:p-6"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setBookingBoat(null)
           }}
@@ -207,12 +209,12 @@ export default function Boats() {
             aria-labelledby="boat-booking-title"
             className="my-auto flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
           >
-            <div className="shrink-0 flex items-start justify-between gap-4 border-b border-gray-100 px-5 py-4 sm:px-6">
-              <div>
-                <h2 id="boat-booking-title" className="text-xl font-bold text-charcoalToba">
+            <div className="shrink-0 flex items-start justify-between gap-3 border-b border-gray-100 px-4 py-3.5 sm:px-6 sm:py-4">
+              <div className="min-w-0">
+                <h2 id="boat-booking-title" className="text-lg sm:text-xl font-bold leading-snug break-words text-charcoalToba">
                   {bookingBoat.name}
                 </h2>
-                <p className="mt-1 text-sm text-gray-600">
+                <p className="mt-1 text-xs sm:text-sm text-gray-600 break-words">
                   {bookingBoat.departure_port || bookingBoat.route || 'Kapal wisata'}
                 </p>
               </div>
@@ -226,13 +228,13 @@ export default function Boats() {
               </button>
             </div>
 
-            <form onSubmit={continueToItinerary} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
+            <form onSubmit={continueToItinerary} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
               <div>
-                <label htmlFor="boat-booking-date" className="mb-1 block text-sm font-semibold text-charcoalToba">
+                <label htmlFor="boat-booking-date" className="mb-1.5 block text-sm font-semibold text-charcoalToba">
                   Tanggal
                 </label>
                 <div className="relative">
-                  <CalendarDays aria-hidden="true" className="absolute left-3 top-3 h-4 w-4 text-gray-500" />
+                  <CalendarDays aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-gray-500" />
                   <input
                     id="boat-booking-date"
                     type="date"
@@ -240,12 +242,12 @@ export default function Boats() {
                     value={bookingDate}
                     onChange={(event) => setBookingDate(event.target.value)}
                     required
-                    className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm hover:border-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-tobaTeal"
+                    className="min-h-11 w-full min-w-0 rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm hover:border-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-tobaTeal"
                   />
                 </div>
               </div>
               <div>
-                <label htmlFor="boat-booking-passengers" className="mb-1 block text-sm font-semibold text-charcoalToba">
+                <label htmlFor="boat-booking-passengers" className="mb-1.5 block text-sm font-semibold text-charcoalToba">
                   Jumlah penumpang
                 </label>
                 <input
@@ -256,18 +258,18 @@ export default function Boats() {
                   value={bookingPassengers}
                   onChange={(event) => setBookingPassengers(event.target.value)}
                   required
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm hover:border-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-tobaTeal"
+                  className="min-h-11 w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2.5 text-sm hover:border-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-tobaTeal"
                 />
               </div>
-              <div className="rounded-lg bg-warmGray p-4">
+              <div className="rounded-xl bg-warmGray p-4">
                 <p className="text-xs font-semibold text-gray-600">Estimasi per trip</p>
-                <p className="mt-1 font-heading text-lg font-extrabold text-ulosRed">
+                <p className="mt-1 font-heading text-lg font-extrabold text-ulosRed break-words">
                   {formatRupiah(bookingBoat.price ?? bookingBoat.price_per_trip)}
                 </p>
               </div>
               <button
                 type="submit"
-                className="w-full min-h-11 cursor-pointer rounded-lg bg-ulosRed px-4 py-2.5 text-sm font-semibold text-white hover:bg-deepMaroon active:bg-deepMaroon"
+                className="w-full min-h-11 cursor-pointer rounded-xl bg-ulosRed px-4 py-3 text-sm font-semibold text-white hover:bg-deepMaroon active:bg-deepMaroon"
               >
                 Lanjutkan ke Itinerary
               </button>
