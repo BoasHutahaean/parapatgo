@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { BadgeCheck, Calendar, Printer, Users, X } from 'lucide-react'
 import {
@@ -15,9 +16,9 @@ export default function EVoucherModal({ order, onClose }) {
   const total = getOrderTotal(order)
   const voucherPayload = buildEVoucherPayload(order)
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -26,7 +27,7 @@ export default function EVoucherModal({ order, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="evoucher-title"
-        className="max-h-[92vh] w-full max-w-lg overflow-hidden rounded-2xl border border-goldToba/60 bg-white shadow-2xl flex flex-col"
+        className="my-auto flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-goldToba/60 bg-white shadow-2xl"
       >
         <div className="ulos-stripe w-full shrink-0" />
 
@@ -148,6 +149,7 @@ export default function EVoucherModal({ order, onClose }) {
           </div>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body
   )
 }

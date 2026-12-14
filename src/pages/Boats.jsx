@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Anchor, CalendarDays, Clock3, LifeBuoy, MapPin, Users, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -193,9 +194,9 @@ export default function Boats() {
       )}
 
       {/* Booking Form Modal */}
-      {bookingBoat && (
+      {bookingBoat && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 sm:p-6"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setBookingBoat(null)
           }}
@@ -204,9 +205,9 @@ export default function Boats() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="boat-booking-title"
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+            className="my-auto flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
           >
-            <div className="mb-5 flex items-start justify-between gap-4">
+            <div className="shrink-0 flex items-start justify-between gap-4 border-b border-gray-100 px-5 py-4 sm:px-6">
               <div>
                 <h2 id="boat-booking-title" className="text-xl font-bold text-charcoalToba">
                   {bookingBoat.name}
@@ -219,13 +220,13 @@ export default function Boats() {
                 type="button"
                 onClick={() => setBookingBoat(null)}
                 aria-label="Tutup form pemesanan kapal"
-                className="grid min-h-10 min-w-10 cursor-pointer place-items-center rounded-md text-gray-600 hover:bg-gray-100"
+                className="grid min-h-10 min-w-10 shrink-0 cursor-pointer place-items-center rounded-md text-gray-600 hover:bg-gray-100"
               >
                 <X aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={continueToItinerary} className="space-y-4">
+            <form onSubmit={continueToItinerary} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
               <div>
                 <label htmlFor="boat-booking-date" className="mb-1 block text-sm font-semibold text-charcoalToba">
                   Tanggal
@@ -272,7 +273,8 @@ export default function Boats() {
               </button>
             </form>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

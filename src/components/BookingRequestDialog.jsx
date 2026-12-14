@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { api } from '../lib/api'
@@ -71,27 +72,32 @@ export default function BookingRequestDialog({ item, kind, onClose }) {
       ? 'Ajukan reservasi'
       : 'Ajukan permintaan paket'
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose()
-    }}>
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 sm:p-6"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-dialog-title"
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+        className="my-auto flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="shrink-0 flex items-start justify-between gap-4 border-b border-gray-100 px-5 py-4 sm:px-6">
           <div>
             <h2 id="booking-dialog-title" className="font-heading text-xl font-extrabold text-charcoalToba">
               {success ? 'Permintaan tercatat' : title}
             </h2>
             <p className="mt-1 text-sm text-gray-600">{serviceName}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="grid h-10 w-10 place-items-center rounded-lg text-gray-600 hover:bg-gray-100">
+          <button type="button" onClick={onClose} aria-label="Tutup" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-gray-100">
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6">
 
         {success ? (
           <div>
@@ -221,7 +227,9 @@ export default function BookingRequestDialog({ item, kind, onClose }) {
             </button>
           </form>
         )}
+        </div>
       </section>
-    </div>
+    </div>,
+    document.body
   )
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { getProductImage } from '../data/catalogData'
 import {
   Anchor,
@@ -97,9 +98,9 @@ export default function ProductDetailModal({ item, kind, onClose, onOpenBooking 
     }
   }
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-xs p-4 sm:p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -108,26 +109,26 @@ export default function ProductDetailModal({ item, kind, onClose, onOpenBooking 
         role="dialog"
         aria-modal="true"
         aria-labelledby="product-modal-title"
-        className="relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-2xl transition-all border border-gray-200"
+        className="relative my-auto flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl transition-all"
       >
-        {/* Sticky Close Button */}
+        {/* Pinned Close Button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup deskripsi produk"
-          className="absolute right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition hover:bg-black/80 active:scale-95"
+          className="absolute right-3.5 top-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/80 active:scale-95"
         >
           <X className="h-5 w-5" />
         </button>
 
         {/* Hero Image Header */}
-        <div className="relative h-64 sm:h-80 w-full overflow-hidden bg-charcoalToba">
+        <div className="relative h-48 sm:h-60 w-full shrink-0 overflow-hidden bg-charcoalToba">
           <img
             src={imageUrl}
             alt={name}
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-5 sm:p-8 text-white">
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-5 sm:p-6 text-white">
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="rounded-full bg-ulosRed px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-sm">
                 {kind === 'hotel'
@@ -179,8 +180,8 @@ export default function ProductDetailModal({ item, kind, onClose, onOpenBooking 
           </div>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-6 sm:p-8 space-y-6">
+        {/* Scrollable Modal Body */}
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           {/* Quick Info Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-warmGray border border-gray-200/80 text-xs">
             <div>
@@ -457,59 +458,60 @@ export default function ProductDetailModal({ item, kind, onClose, onOpenBooking 
           <div className="rounded-xl border border-goldToba/40 bg-creamToba px-4 py-3 text-xs text-deepMaroon">
             Harga bersifat <strong>indikatif (referensi)</strong>, bukan tarif pasti atau ketersediaan langsung. Ketersediaan dan tarif final dikonfirmasi langsung oleh mitra.
           </div>
+        </div>
 
-          {/* Action Footer Buttons */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-gray-200 pt-5">
-            <div className="flex items-center gap-2">
-              <a
-                href={googleMapsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-xs font-bold text-charcoalToba hover:bg-gray-50 hover:border-tobaTeal transition"
-              >
-                <MapPin className="w-4 h-4 text-ulosRed" />
-                Google Maps
-              </a>
-
-              <button
-                type="button"
-                onClick={() => setIsFavorited((prev) => !prev)}
-                className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs font-bold transition ${
-                  isFavorited
-                    ? 'border-ulosRed bg-rose-50 text-ulosRed'
-                    : 'border-gray-200 bg-white text-charcoalToba hover:bg-gray-50'
-                }`}
-              >
-                <Heart className={`w-4 h-4 ${isFavorited ? 'fill-ulosRed text-ulosRed' : ''}`} />
-                {isFavorited ? 'Tersimpan' : 'Favorit'}
-              </button>
-            </div>
+        {/* Pinned Action Footer Buttons */}
+        <div className="shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-gray-200 bg-white px-5 py-3.5 sm:px-6">
+          <div className="flex items-center gap-2">
+            <a
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-xs font-bold text-charcoalToba hover:bg-gray-50 hover:border-tobaTeal transition"
+            >
+              <MapPin className="w-4 h-4 text-ulosRed" />
+              Google Maps
+            </a>
 
             <button
               type="button"
-              onClick={handleActionClick}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-ulosRed hover:bg-deepMaroon text-white font-bold text-sm transition shadow-sm active:scale-[0.99]"
+              onClick={() => setIsFavorited((prev) => !prev)}
+              className={`inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs font-bold transition ${
+                isFavorited
+                  ? 'border-ulosRed bg-rose-50 text-ulosRed'
+                  : 'border-gray-200 bg-white text-charcoalToba hover:bg-gray-50'
+              }`}
             >
-              {kind === 'destination' ? (
-                <>
-                  <Plus className="w-4 h-4" />
-                  Tambah ke Custom Itinerary
-                </>
-              ) : (
-                <>
-                  {kind === 'hotel'
-                    ? 'Pesan / Minta Kamar Ini'
-                    : kind === 'culinary'
-                      ? 'Reservasi Meja Restoran'
-                      : kind === 'boat'
-                        ? 'Pesan Kapal Wisata Ini'
-                        : 'Pesan Paket Wisata Ini'}
-                </>
-              )}
+              <Heart className={`w-4 h-4 ${isFavorited ? 'fill-ulosRed text-ulosRed' : ''}`} />
+              {isFavorited ? 'Tersimpan' : 'Favorit'}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleActionClick}
+            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-ulosRed hover:bg-deepMaroon text-white font-bold text-sm transition shadow-sm active:scale-[0.99]"
+          >
+            {kind === 'destination' ? (
+              <>
+                <Plus className="w-4 h-4" />
+                Tambah ke Custom Itinerary
+              </>
+            ) : (
+              <>
+                {kind === 'hotel'
+                  ? 'Pesan / Minta Kamar Ini'
+                  : kind === 'culinary'
+                    ? 'Reservasi Meja Restoran'
+                    : kind === 'boat'
+                      ? 'Pesan Kapal Wisata Ini'
+                      : 'Pesan Paket Wisata Ini'}
+              </>
+            )}
+          </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

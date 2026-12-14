@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   Building2,
@@ -97,9 +98,9 @@ export default function PaymentPortalModal({ order, onClose, onSubmitted }) {
     }
   }
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -108,7 +109,7 @@ export default function PaymentPortalModal({ order, onClose, onSubmitted }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-portal-title"
-        className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-goldToba/40 bg-white shadow-2xl flex flex-col"
+        className="my-auto flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-goldToba/40 bg-white shadow-2xl"
       >
         <div className="ulos-stripe w-full shrink-0" />
 
@@ -395,6 +396,7 @@ export default function PaymentPortalModal({ order, onClose, onSubmitted }) {
           </div>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body
   )
 }
