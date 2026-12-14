@@ -24,7 +24,7 @@ import {
   PAYMENT_STATUS_META,
 } from '../lib/paymentUtils'
 
-const PARAPATGO_COMMISSION = 5000
+const PARAPATGO_COMMISSION_RATE = 0.1
 
 const CATEGORY_OPTIONS = [
   { id: 'all', label: 'Semua Kategori' },
@@ -55,6 +55,11 @@ const DIRECT_STATUS_CHOICES = [
 
 function isCommissionEligible(status) {
   return status !== 'rejected' && status !== 'cancelled'
+}
+
+function calculateCommission(amount, status) {
+  if (!isCommissionEligible(status)) return 0
+  return Math.round(Number(amount || 0) * PARAPATGO_COMMISSION_RATE)
 }
 
 function summarizeServiceDetail(row) {
@@ -158,9 +163,10 @@ export default function AdminRecapTable({
       if (status === 'paid') {
         paidCount += 1
       }
+      const orderTotal = getOrderTotal(row)
       if (isCommissionEligible(status)) {
-        totalTransactionValue += getOrderTotal(row)
-        totalCommission += PARAPATGO_COMMISSION
+        totalTransactionValue += orderTotal
+        totalCommission += calculateCommission(orderTotal, status)
       }
     }
 
@@ -186,7 +192,7 @@ export default function AdminRecapTable({
         const paymentMeta = PAYMENT_STATUS_META[paymentStatus] || PAYMENT_STATUS_META.unpaid
         const { dateLabel, unitLabel } = summarizeScheduleAndUnits(row)
         const totalAmount = getOrderTotal(row)
-        const commission = isCommissionEligible(status) ? PARAPATGO_COMMISSION : 0
+        const commission = calculateCommission(totalAmount, status)
 
         return {
           No: index + 1,
@@ -201,7 +207,7 @@ export default function AdminRecapTable({
           'Tanggal Wisata': dateLabel,
           'Jumlah Orang / Unit': unitLabel,
           'Nilai Transaksi (Rp)': totalAmount,
-          'Komisi ParapatGo (Rp)': commission,
+          'Komisi ParapatGo 10% (Rp)': commission,
           'Metode Pembayaran': row.payment_method || 'Belum dipilih',
           'Kode / VA Pembayaran': row.payment_code || '-',
           'Status Pembayaran': paymentMeta.label,
@@ -223,7 +229,7 @@ export default function AdminRecapTable({
         { wch: 32 },
         { wch: 24 },
         { wch: 18 },
-        { wch: 18 },
+        { wch: 24 },
         { wch: 18 },
         { wch: 18 },
         { wch: 22 },
@@ -358,13 +364,13 @@ export default function AdminRecapTable({
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
           <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-800">
             <BadgeCheck className="h-3.5 w-3.5 text-emerald-700" />
-            <span>Total Komisi ParapatGo</span>
+            <span>Total Komisi ParapatGo (10%)</span>
           </p>
           <p className="mt-1 font-heading text-xl font-extrabold text-emerald-900 sm:text-2xl">
             {formatRupiah(summary.totalCommission)}
           </p>
           <p className="mt-0.5 text-[11px] text-emerald-800">
-            Rp5.000 × transaksi aktif
+            10% nilai transaksi aktif (sesuai proposal PKM-K)
           </p>
         </div>
       </div>
@@ -448,7 +454,7 @@ export default function AdminRecapTable({
                     Tanggal Wisata &amp; Jumlah Orang/Unit
                   </th>
                   <th className="border-b border-r border-white/15 px-3 py-3 font-bold text-right whitespace-nowrap">
-                    Nilai Transaksi &amp; Komisi
+                    Nilai Transaksi &amp; Komisi (10%)
                   </th>
                   <th className="border-b border-r border-white/15 px-3 py-3 font-bold whitespace-nowrap">
                     Metode Pembayaran
@@ -467,7 +473,7 @@ export default function AdminRecapTable({
                   const bookingCode = formatBookingCode(row)
                   const totalAmount = getOrderTotal(row)
                   const eligible = isCommissionEligible(status)
-                  const commission = eligible ? PARAPATGO_COMMISSION : 0
+                  const commission = calculateCommission(totalAmount, status)
                   const extraDetail = summarizeServiceDetail(row)
                   const { dateLabel, unitLabel } = summarizeScheduleAndUnits(row)
                   const waUrl = buildWhatsappUrl(
@@ -563,8 +569,12 @@ export default function AdminRecapTable({
                               Awal: {formatRupiah(row.estimate_total)}
                             </p>
                           )}
-                        <p className="mt-1 text-[11px] font-semibold text-emerald-700">
-                          Komisi: {formatRupiah(commission)}
+                        <p
+                          className={`mt-1 text-[11px] font-semibold ${
+                            eligible ? 'text-emerald-700' : 'text-gray-400'
+                          }`}
+                        >
+                          Komisi (10%): {formatRupiah(commission)}
                         </p>
                       </td>
 
